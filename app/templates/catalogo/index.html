@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Catálogo y precios | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Catálogo y precios</h1>
+    <p class="muted">Administración de tipos de camarón, tallas, presentaciones con tara y precios por kilogramo.</p>
+  </div>
+</div>
+
+<div class="catalog-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Tipos de camarón</h2>
+    </div>
+    <form method="post" action="{{ url_for('catalogo.nuevo_tipo') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="nombre" placeholder="Nuevo tipo (ej. Pata Amarilla)" required>
+      <button type="submit" class="btn btn-primary">Agregar</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Renombrar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tipo in tipos %}
+          <tr>
+            <td><strong>{{ tipo['nombre'] }}</strong></td>
+            <td>
+              <form method="post" action="{{ url_for('catalogo.editar_tipo', tipo_id=tipo['id']) }}" class="inline-form compact">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="text" name="nombre" value="{{ tipo['nombre'] }}" aria-label="Nuevo nombre para {{ tipo['nombre'] }}" required>
+                <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Tallas</h2>
+    </div>
+    <form method="post" action="{{ url_for('catalogo.nueva_talla') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="nombre" placeholder="Nueva talla (ej. Jumbo)" required>
+      <input type="number" name="orden" value="4" min="0" step="1" class="input-xs" aria-label="Orden" title="Orden">
+      <button type="submit" class="btn btn-primary">Agregar</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Talla</th>
+            <th class="num">Orden</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for talla in tallas %}
+          <tr>
+            <td><strong>{{ talla['nombre'] }}</strong></td>
+            <td class="num">{{ talla['orden'] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card section-gap">
+  <div class="card-head">
+    <h2>Presentaciones y taras (kg)</h2>
+  </div>
+  <form method="post" action="{{ url_for('catalogo.nueva_presentacion') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="nombre" placeholder="Nombre (ej. Tina)" required>
+    <input type="number" name="tara_kg" step="0.001" min="0" placeholder="Tara en kg (ej. 1.500)" required>
+    <button type="submit" class="btn btn-primary">Crear presentación</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Presentación</th>
+          <th class="num">Tara actual (kg)</th>
+          <th>Editar tara (kg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pres in presentaciones %}
+        <tr>
+          <td><strong>{{ pres['nombre'] }}</strong></td>
+          <td class="num">{{ pres['tara_g'] | kg }} kg</td>
+          <td>
+            <form method="post" action="{{ url_for('catalogo.actualizar_tara', presentacion_id=pres['id']) }}" class="inline-form compact">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="number" name="tara_kg" step="0.001" min="0" value="{{ '%.3f' % (pres['tara_g'] / 1000) }}" aria-label="Tara en kg para {{ pres['nombre'] }}" required>
+              <button type="submit" class="btn btn-secondary btn-sm">Actualizar tara</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card section-gap">
+  <div class="card-head">
+    <h2>Productos y precios por kg</h2>
+  </div>
+  <form method="post" action="{{ url_for('catalogo.nuevo_producto') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="tipo_id" aria-label="Tipo" required>
+      {% for tipo in tipos %}
+      <option value="{{ tipo['id'] }}">{{ tipo['nombre'] }}</option>
+      {% endfor %}
+    </select>
+    <select name="talla_id" aria-label="Talla" required>
+      {% for talla in tallas %}
+      <option value="{{ talla['id'] }}">{{ talla['nombre'] }}</option>
+      {% endfor %}
+    </select>
+    <select name="estado" aria-label="Estado" required>
+      <option value="crudo">Crudo</option>
+      <option value="limpio">Limpio</option>
+    </select>
+    <input type="number" name="precio_kg" step="0.01" min="0" placeholder="Precio $/kg" required>
+    <button type="submit" class="btn btn-primary">Crear producto</button>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Talla</th>
+          <th>Estado</th>
+          <th class="num">Precio actual/kg</th>
+          <th>Nuevo precio ($/kg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prod in productos %}
+        <tr>
+          <td><strong>{{ prod['tipo'] }}</strong></td>
+          <td>{{ prod['talla'] }}</td>
+          <td><span class="tag tag-{{ prod['estado'] }}">{{ prod['estado']|capitalize }}</span></td>
+          <td class="num">{{ prod['precio_kg_c'] | pesos }}</td>
+          <td>
+            <form method="post" action="{{ url_for('catalogo.actualizar_precio', producto_id=prod['id']) }}" class="inline-form compact">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="number" name="precio_kg" step="0.01" min="0" value="{{ '%.2f' % (prod['precio_kg_c'] / 100) }}" aria-label="Precio para {{ prod['tipo'] }} {{ prod['talla'] }} {{ prod['estado'] }}" required>
+              <button type="submit" class="btn btn-secondary btn-sm">Guardar precio</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

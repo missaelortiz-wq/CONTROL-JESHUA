@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS productos (
     talla_id INTEGER NOT NULL REFERENCES tallas(id),
     estado TEXT NOT NULL CHECK (estado IN ('crudo', 'limpio')),
     precio_kg_c INTEGER NOT NULL CHECK (precio_kg_c >= 0),
-    stock_minimo_g INTEGER NOT NULL DEFAULT 10000 CHECK (stock_minimo_g >= 0),
+    stock_minimo_g INTEGER NOT NULL DEFAULT 5000 CHECK (stock_minimo_g >= 0),
     activo INTEGER NOT NULL DEFAULT 1,
     UNIQUE (tipo_id, talla_id, estado)
 );
@@ -199,7 +199,7 @@ def seed_db(conn: sqlite3.Connection | None = None) -> None:
                 db.execute(
                     """
                     INSERT OR IGNORE INTO productos (tipo_id, talla_id, estado, precio_kg_c, stock_minimo_g)
-                    VALUES (?, ?, 'crudo', ?, 10000)
+                    VALUES (?, ?, 'crudo', ?, 5000)
                     """,
                     (t["id"], ta["id"], precios_crudo[ta["nombre"]]),
                 )

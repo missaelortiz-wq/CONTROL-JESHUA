@@ -1,6 +1,7 @@
-from flask import Blueprint, render_template, request
+import os
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from app.blueprints import login_required
-from app.services import obtener_datos_panel
+from app.services import obtener_datos_panel, respaldar_base_datos
 
 bp = Blueprint("panel", __name__)
 
@@ -22,3 +23,12 @@ def inicio():
         estado=estado,
         solo_bajas=solo_bajas,
     )
+
+
+@bp.route("/respaldar-bd", methods=["POST"])
+@login_required
+def respaldar_bd():
+    ruta_respaldo = respaldar_base_datos(current_app.config["DATABASE"])
+    nombre = os.path.basename(ruta_respaldo)
+    flash(f"Respaldo guardado: {nombre} ({os.path.dirname(ruta_respaldo)})", "exito")
+    return redirect(request.referrer or url_for("panel.inicio"))

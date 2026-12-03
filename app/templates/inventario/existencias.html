@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Existencias | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Existencias de inventario</h1>
+    <p class="muted">Verde: 5 kg o más · Amarillo: menos de 5 kg · Rojo: sin existencia (0 kg).</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="get" action="{{ url_for('inventario.existencias') }}" class="filter-bar">
+    <input type="search" name="buscar" value="{{ buscar }}" placeholder="Buscar tipo o talla..." aria-label="Buscar existencias">
+    <select name="estado" aria-label="Filtrar por estado">
+      <option value="">Todos los estados</option>
+      <option value="crudo" {% if estado == 'crudo' %}selected{% endif %}>Crudo</option>
+      <option value="limpio" {% if estado == 'limpio' %}selected{% endif %}>Limpio</option>
+    </select>
+    <label class="check-pill">
+      <input type="checkbox" name="solo_bajas" value="1" {% if solo_bajas %}checked{% endif %}>
+      <span>Solo menos de 5 kg</span>
+    </label>
+    <button type="submit" class="btn btn-secondary">Filtrar</button>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Talla</th>
+          <th>Estado</th>
+          <th class="num">Precio/kg</th>
+          <th class="num">Existencia (kg)</th>
+          <th>Aviso</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in existencias %}
+        <tr>
+          <td><strong>{{ item['tipo'] }}</strong></td>
+          <td>{{ item['talla'] }}</td>
+          <td><span class="tag tag-{{ item['estado'] }}">{{ item['estado']|capitalize }}</span></td>
+          <td class="num">{{ item['precio_kg_c'] | pesos }}</td>
+          <td class="num"><strong>{{ item['existencia_g'] | kg }}</strong></td>
+          <td><span class="stock-pill stock-{{ item['nivel_stock'] }}">{{ item['nivel_texto'] }}</span></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-cell">No hay registros que coincidan con la búsqueda.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Entradas de mercancía | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Entradas de mercancía</h1>
+    <p class="muted">Registra entradas de camarón crudo descontando la tara de la presentación.</p>
+  </div>
+</div>
+
+<div class="panel-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Nueva entrada (crudo)</h2>
+    </div>
+    <form method="post" action="{{ url_for('inventario.entradas') }}" class="form-stack" id="form-entrada">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="entrada-producto">Producto crudo</label>
+        <select id="entrada-producto" name="producto_id" required>
+          {% for prod in productos %}
+          <option value="{{ prod['id'] }}">{{ prod['tipo'] }} — {{ prod['talla'] }} (Crudo)</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="entrada-presentacion">Presentación</label>
+          <select id="entrada-presentacion" name="presentacion_id" required>
+            {% for pres in presentaciones %}
+            <option value="{{ pres['id'] }}" data-tara-g="{{ pres['tara_g'] }}">{{ pres['nombre'] }} ({{ pres['tara_g'] | kg }} kg)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="entrada-tara">Tara automática (kg)</label>
+          <input id="entrada-tara" type="text" readonly value="0.000">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="entrada-bruto">Peso bruto (kg)</label>
+          <input id="entrada-bruto" name="bruto_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000" required>
+        </div>
+        <div class="field">
+          <label>Peso neto calculado</label>
+          <div class="live-box" id="entrada-neto-box">0.00 kg</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="entrada-nota">Nota (opcional)</label>
+        <input id="entrada-nota" name="nota" type="text" placeholder="Ej. Lancha mañana, proveedor local">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" id="btn-guardar-entrada">Registrar entrada</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Entradas recientes</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Producto</th>
+            <th class="num">Neto (kg)</th>
+            <th>Nota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in recientes %}
+          <tr>
+            <td>{{ item['creado_en'] }}</td>
+            <td><strong>{{ item['tipo'] }}</strong> {{ item['talla'] }}</td>
+            <td class="num"><strong>{{ item['delta_g'] | kg }}</strong></td>
+            <td>{{ item['nota'] }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="4" class="empty-cell">Aún no hay entradas registradas.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

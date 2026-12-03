@@ -84,7 +84,7 @@ def listar_existencias(buscar: str = "", estado: str = "", solo_bajas: bool = Fa
         GROUP BY p.id, t.nombre, ta.nombre, p.estado, p.precio_kg_c, p.stock_minimo_g
     """
     if solo_bajas:
-        sql += " HAVING COALESCE(SUM(m.delta_g), 0) <= p.stock_minimo_g"
+        sql += " HAVING COALESCE(SUM(m.delta_g), 0) < 5000"
 
     sql += " ORDER BY t.nombre, ta.orden, p.estado"
     return get_db().execute(sql, params).fetchall()
@@ -105,4 +105,164 @@ def ventas_por_tipo_hoy():
         GROUP BY t.id, t.nombre
         ORDER BY t.id
         """
+    ).fetchall()
+
+
+def listar_tipos():
+    return get_db().execute(
+        "SELECT id, nombre, activo FROM tipos WHERE activo = 1 ORDER BY nombre"
+    ).fetchall()
+
+
+def crear_tipo(nombre: str) -> int:
+    cur = get_db().execute("INSERT INTO tipos (nombre) VALUES (?)", (nombre,))
+    return cur.lastrowid
+
+
+def renombrar_tipo(tipo_id: int, nuevo_nombre: str) -> int:
+    cur = get_db().execute(
+        "UPDATE tipos SET nombre = ? WHERE id = ? AND activo = 1",
+        (nuevo_nombre, tipo_id),
+    )
+    return cur.rowcount
+
+
+def listar_tallas():
+    return get_db().execute(
+        "SELECT id, nombre, orden, activo FROM tallas WHERE activo = 1 ORDER BY orden, nombre"
+    ).fetchall()
+
+
+def crear_talla(nombre: str, orden: int) -> int:
+    cur = get_db().execute(
+        "INSERT INTO tallas (nombre, orden) VALUES (?, ?)",
+        (nombre, orden),
+    )
+    return cur.lastrowid
+
+
+def listar_presentaciones():
+    return get_db().execute(
+        "SELECT id, nombre, tara_g, activo FROM presentaciones WHERE activo = 1 ORDER BY tara_g DESC, nombre"
+    ).fetchall()
+
+
+def obtener_presentacion(presentacion_id: int):
+    return get_db().execute(
+        "SELECT id, nombre, tara_g FROM presentaciones WHERE id = ? AND activo = 1",
+        (presentacion_id,),
+    ).fetchone()
+
+
+def crear_presentacion(nombre: str, tara_g: int) -> int:
+    cur = get_db().execute(
+        "INSERT INTO presentaciones (nombre, tara_g) VALUES (?, ?)",
+        (nombre, tara_g),
+    )
+    return cur.lastrowid
+
+
+def actualizar_tara_presentacion(presentacion_id: int, tara_g: int) -> int:
+    cur = get_db().execute(
+        "UPDATE presentaciones SET tara_g = ? WHERE id = ? AND activo = 1",
+        (tara_g, presentacion_id),
+    )
+    return cur.rowcount
+
+
+def listar_productos(estado: str = ""):
+    sql = """
+        SELECT
+            p.id,
+            p.tipo_id,
+            p.talla_id,
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            p.estado,
+            p.precio_kg_c,
+            p.stock_minimo_g
+        FROM productos p
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        WHERE p.activo = 1
+    """
+    params: list = []
+    if estado in ("crudo", "limpio"):
+        sql += " AND p.estado = ?"
+        params.append(estado)
+    sql += " ORDER BY t.nombre, ta.orden, p.estado"
+    return get_db().execute(sql, params).fetchall()
+
+
+def obtener_producto(producto_id: int):
+    return get_db().execute(
+        """
+        SELECT p.*, t.nombre AS tipo, ta.nombre AS talla
+        FROM productos p
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        WHERE p.id = ? AND p.activo = 1
+        """,
+        (producto_id,),
+    ).fetchone()
+
+
+def crear_producto(tipo_id: int, talla_id: int, estado: str, precio_kg_c: int) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO productos (tipo_id, talla_id, estado, precio_kg_c, stock_minimo_g)
+        VALUES (?, ?, ?, ?, 5000)
+        """,
+        (tipo_id, talla_id, estado, precio_kg_c),
+    )
+    return cur.lastrowid
+
+
+def actualizar_precio_producto(producto_id: int, precio_kg_c: int) -> int:
+    cur = get_db().execute(
+        "UPDATE productos SET precio_kg_c = ? WHERE id = ? AND activo = 1",
+        (precio_kg_c, producto_id),
+    )
+    return cur.rowcount
+
+
+def insertar_movimiento(
+    producto_id: int,
+    tipo_mov: str,
+    delta_g: int,
+    usuario_id: int,
+    nota: str = "",
+    referencia_id: int | None = None,
+) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO movimientos (producto_id, tipo_mov, delta_g, referencia_id, nota, usuario_id)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (producto_id, tipo_mov, delta_g, referencia_id, nota, usuario_id),
+    )
+    return cur.lastrowid
+
+
+def listar_entradas_recientes(limite: int = 25):
+    return get_db().execute(
+        """
+        SELECT
+            m.id,
+            m.delta_g,
+            m.nota,
+            m.creado_en,
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            u.nombre AS usuario
+        FROM movimientos m
+        JOIN productos p ON p.id = m.producto_id
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        JOIN usuarios u ON u.id = m.usuario_id
+        WHERE m.tipo_mov = 'entrada'
+        ORDER BY m.id DESC
+        LIMIT ?
+        """,
+        (limite,),
     ).fetchall()

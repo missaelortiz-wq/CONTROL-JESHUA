@@ -36,9 +36,58 @@
       <aside class="sidebar no-print" id="sidebar">
         <nav class="nav-list" aria-label="Menú principal">
           <a href="{{ url_for('panel.inicio') }}" class="nav-link {% if request.endpoint == 'panel.inicio' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
             <span>Inicio / Panel</span>
           </a>
+
+          <a href="{{ url_for('inventario.entradas') }}" class="nav-link {% if request.endpoint == 'inventario.entradas' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M4 19h16"></path>
+            </svg>
+            <span>Entradas</span>
+          </a>
+
+          <a href="{{ url_for('inventario.existencias') }}" class="nav-link {% if request.endpoint == 'inventario.existencias' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 7l9-4 9 4-9 4-9-4z"></path>
+              <path d="M3 12l9 4 9-4"></path>
+              <path d="M3 17l9 4 9-4"></path>
+            </svg>
+            <span>Existencias</span>
+          </a>
+
+          {% if g.usuario['rol'] == 'administrador' %}
+          <a href="{{ url_for('catalogo.index') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('catalogo.') %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 6h16"></path>
+              <path d="M4 12h16"></path>
+              <path d="M4 18h10"></path>
+            </svg>
+            <span>Catálogo y precios</span>
+          </a>
+          {% endif %}
         </nav>
+
+        <div class="sidebar-tools">
+          <form method="post" action="{{ url_for('panel.respaldar_bd') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sidebar">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+                <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
+              </svg>
+              <span>Respaldar base de datos</span>
+            </button>
+          </form>
+        </div>
       </aside>
 
       <main class="main-content">
