@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Despique | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Despique de camarón</h1>
+    <p class="muted">Transformación de camarón crudo a limpio del mismo tipo con cálculo automático de merma y rendimiento.</p>
+  </div>
+</div>
+
+<div class="panel-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Registrar despique</h2>
+    </div>
+    <form method="post" action="{{ url_for('despique.index') }}" class="form-stack" id="form-despique">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="despique-crudo">Producto crudo (origen)</label>
+        <select id="despique-crudo" name="producto_crudo_id" required>
+          {% for prod in crudos %}
+          <option value="{{ prod['id'] }}" data-tipo-id="{{ prod['tipo_id'] }}" data-existencia-g="{{ prod['existencia_g'] }}">
+            {{ prod['tipo'] }} — {{ prod['talla'] }} Crudo (Existencia: {{ prod['existencia_g'] | kg }} kg)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="despique-limpio">Producto limpio (destino, mismo tipo)</label>
+        <select id="despique-limpio" name="producto_limpio_id" required>
+          {% for prod in limpios %}
+          <option value="{{ prod['id'] }}" data-tipo-id="{{ prod['tipo_id'] }}">
+            {{ prod['tipo'] }} — {{ prod['talla'] }} Limpio ({{ prod['existencia_g'] | kg }} kg)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="despique-entrada">Kg de entrada (crudo)</label>
+          <input id="despique-entrada" name="entrada_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000" required>
+        </div>
+        <div class="field">
+          <label for="despique-salida">Kg de salida (limpio)</label>
+          <input id="despique-salida" name="salida_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 16.250" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Merma calculada (entrada − salida)</label>
+          <div class="live-box" id="despique-merma-box">0.000 kg</div>
+        </div>
+        <div class="field">
+          <label>Rendimiento (salida ÷ entrada × 100)</label>
+          <div class="live-box" id="despique-rend-box">0.00 %</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="despique-nota">Nota (opcional)</label>
+        <input id="despique-nota" name="nota" type="text" placeholder="Ej. Mesa 1, turno mañana">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">Registrar despique</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Rendimiento promedio por tipo</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th class="num">Despiques</th>
+            <th class="num">Entrada (kg)</th>
+            <th class="num">Salida (kg)</th>
+            <th class="num">Merma (kg)</th>
+            <th class="num">Rendimiento</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in promedios %}
+          <tr>
+            <td><strong>{{ p['tipo'] }}</strong></td>
+            <td class="num">{{ p['total_despiques'] }}</td>
+            <td class="num">{{ p['entrada_total_g'] | kg }}</td>
+            <td class="num">{{ p['salida_total_g'] | kg }}</td>
+            <td class="num">{{ p['merma_total_g'] | kg }}</td>
+            <td class="num"><strong>{{ p['rendimiento_pct'] }} %</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card section-gap">
+  <div class="card-head">
+    <h2>Historial de despiques</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Usuario</th>
+          <th>Tipo / Tallas</th>
+          <th class="num">Entrada (kg)</th>
+          <th class="num">Salida (kg)</th>
+          <th class="num">Merma (kg)</th>
+          <th class="num">Rendimiento</th>
+          <th>Nota</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in historial %}
+        <tr>
+          <td>{{ h['creado_en'] }}</td>
+          <td>{{ h['usuario'] }}</td>
+          <td><strong>{{ h['tipo'] }}</strong> · {{ h['talla_crudo'] }} crudo &rarr; {{ h['talla_limpio'] }} limpio</td>
+          <td class="num">{{ h['entrada_g'] | kg }}</td>
+          <td class="num">{{ h['salida_g'] | kg }}</td>
+          <td class="num">{{ h['merma_g'] | kg }}</td>
+          <td class="num"><strong>{{ h['rendimiento_pct'] }} %</strong></td>
+          <td>{{ h['nota'] }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="empty-cell">Aún no hay despiques registrados.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

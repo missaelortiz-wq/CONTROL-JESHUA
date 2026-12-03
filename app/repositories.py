@@ -266,3 +266,104 @@ def listar_entradas_recientes(limite: int = 25):
         """,
         (limite,),
     ).fetchall()
+
+
+def obtener_existencia_producto(producto_id: int) -> int:
+    return get_db().execute(
+        "SELECT COALESCE(SUM(delta_g), 0) AS existencia_g FROM movimientos WHERE producto_id = ?",
+        (producto_id,),
+    ).fetchone()["existencia_g"]
+
+
+def listar_productos_con_existencia(estado: str = ""):
+    sql = """
+        SELECT
+            p.id,
+            p.tipo_id,
+            p.talla_id,
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            p.estado,
+            p.precio_kg_c,
+            COALESCE(SUM(m.delta_g), 0) AS existencia_g
+        FROM productos p
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        LEFT JOIN movimientos m ON m.producto_id = p.id
+        WHERE p.activo = 1
+    """
+    params: list = []
+    if estado in ("crudo", "limpio"):
+        sql += " AND p.estado = ?"
+        params.append(estado)
+    sql += " GROUP BY p.id, p.tipo_id, p.talla_id, t.nombre, ta.nombre, p.estado, p.precio_kg_c"
+    sql += " ORDER BY t.nombre, ta.orden, p.estado"
+    return get_db().execute(sql, params).fetchall()
+
+
+def insertar_despique(
+    producto_crudo_id: int,
+    producto_limpio_id: int,
+    entrada_g: int,
+    salida_g: int,
+    merma_g: int,
+    nota: str,
+    usuario_id: int,
+) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO despiques (
+            producto_crudo_id, producto_limpio_id, entrada_g, salida_g, merma_g, nota, usuario_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (producto_crudo_id, producto_limpio_id, entrada_g, salida_g, merma_g, nota, usuario_id),
+    )
+    return cur.lastrowid
+
+
+def listar_despiques(limite: int = 50):
+    return get_db().execute(
+        """
+        SELECT
+            d.id,
+            d.entrada_g,
+            d.salida_g,
+            d.merma_g,
+            d.nota,
+            d.creado_en,
+            tc.nombre AS tipo,
+            tac.nombre AS talla_crudo,
+            tal.nombre AS talla_limpio,
+            u.nombre AS usuario
+        FROM despiques d
+        JOIN productos pc ON pc.id = d.producto_crudo_id
+        JOIN productos pl ON pl.id = d.producto_limpio_id
+        JOIN tipos tc ON tc.id = pc.tipo_id
+        JOIN tallas tac ON tac.id = pc.talla_id
+        JOIN tallas tal ON tal.id = pl.talla_id
+        JOIN usuarios u ON u.id = d.usuario_id
+        ORDER BY d.id DESC
+        LIMIT ?
+        """,
+        (limite,),
+    ).fetchall()
+
+
+def rendimiento_promedio_por_tipo():
+    return get_db().execute(
+        """
+        SELECT
+            t.nombre AS tipo,
+            COUNT(d.id) AS total_despiques,
+            COALESCE(SUM(d.entrada_g), 0) AS entrada_total_g,
+            COALESCE(SUM(d.salida_g), 0) AS salida_total_g,
+            COALESCE(SUM(d.merma_g), 0) AS merma_total_g
+        FROM tipos t
+        LEFT JOIN productos pc ON pc.tipo_id = t.id AND pc.estado = 'crudo'
+        LEFT JOIN despiques d ON d.producto_crudo_id = pc.id
+        WHERE t.activo = 1
+        GROUP BY t.id, t.nombre
+        ORDER BY t.nombre
+        """
+    ).fetchall()

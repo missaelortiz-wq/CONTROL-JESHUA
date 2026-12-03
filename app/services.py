@@ -241,3 +241,112 @@ def respaldar_base_datos(ruta_origen: str, carpeta_destino: str | None = None) -
         dst.close()
         src.close()
     return ruta_respaldo
+
+
+def calcular_rendimiento_pct(entrada_g: int, salida_g: int) -> Decimal:
+    if entrada_g <= 0:
+        raise ReglaNegocioError("La entrada debe ser mayor a cero.")
+    if salida_g <= 0:
+        raise ReglaNegocioError("La salida debe ser mayor a cero.")
+    if salida_g > entrada_g:
+        raise ReglaNegocioError("La salida no puede ser mayor que la entrada.")
+    return (Decimal(salida_g) * CIEN / Decimal(entrada_g)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+def registrar_despique(
+    producto_crudo_id: int,
+    producto_limpio_id: int,
+    entrada_kg_str: str,
+    salida_kg_str: str,
+    usuario_id: int,
+    nota: str = "",
+) -> dict:
+    entrada_g = kg_a_gramos(entrada_kg_str)
+    salida_g = kg_a_gramos(salida_kg_str)
+    rendimiento_pct = calcular_rendimiento_pct(entrada_g, salida_g)
+    merma_g = entrada_g - salida_g
+
+    with transaccion_inmediata():
+        crudo = repo.obtener_producto(producto_crudo_id)
+        if not crudo or crudo["estado"] != "crudo":
+            raise ReglaNegocioError("Selecciona un producto crudo válido.")
+
+        limpio = repo.obtener_producto(producto_limpio_id)
+        if not limpio or limpio["estado"] != "limpio":
+            raise ReglaNegocioError("Selecciona un producto limpio válido.")
+
+        if crudo["tipo_id"] != limpio["tipo_id"]:
+            raise ReglaNegocioError(
+                "El producto limpio debe ser del mismo tipo de camarón que el producto crudo."
+            )
+
+        existencia_crudo_g = repo.obtener_existencia_producto(producto_crudo_id)
+        if entrada_g > existencia_crudo_g:
+            raise ReglaNegocioError(
+                f"Existencia insuficiente de crudo: hay {formatear_kg(existencia_crudo_g)} kg disponibles."
+            )
+
+        despique_id = repo.insertar_despique(
+            producto_crudo_id=producto_crudo_id,
+            producto_limpio_id=producto_limpio_id,
+            entrada_g=entrada_g,
+            salida_g=salida_g,
+            merma_g=merma_g,
+            nota=nota.strip(),
+            usuario_id=usuario_id,
+        )
+        repo.insertar_movimiento(
+            producto_id=producto_crudo_id,
+            tipo_mov="despique_salida",
+            delta_g=-entrada_g,
+            referencia_id=despique_id,
+            nota=f"Despique #{despique_id} (entrada crudo)",
+            usuario_id=usuario_id,
+        )
+        repo.insertar_movimiento(
+            producto_id=producto_limpio_id,
+            tipo_mov="despique_entrada",
+            delta_g=salida_g,
+            referencia_id=despique_id,
+            nota=f"Despique #{despique_id} (rendimiento {rendimiento_pct}%)",
+            usuario_id=usuario_id,
+        )
+
+    return {
+        "despique_id": despique_id,
+        "entrada_g": entrada_g,
+        "salida_g": salida_g,
+        "merma_g": merma_g,
+        "rendimiento_pct": rendimiento_pct,
+    }
+
+
+def obtener_datos_despique() -> dict:
+    crudos = repo.listar_productos_con_existencia(estado="crudo")
+    limpios = repo.listar_productos_con_existencia(estado="limpio")
+
+    historial = []
+    for row in repo.listar_despiques():
+        item = dict(row)
+        item["rendimiento_pct"] = calcular_rendimiento_pct(item["entrada_g"], item["salida_g"])
+        historial.append(item)
+
+    promedios = []
+    for row in repo.rendimiento_promedio_por_tipo():
+        item = dict(row)
+        if item["entrada_total_g"] > 0:
+            item["rendimiento_pct"] = calcular_rendimiento_pct(
+                item["entrada_total_g"], item["salida_total_g"]
+            )
+        else:
+            item["rendimiento_pct"] = Decimal("0.00")
+        promedios.append(item)
+
+    return {
+        "crudos": crudos,
+        "limpios": limpios,
+        "historial": historial,
+        "promedios": promedios,
+    }
