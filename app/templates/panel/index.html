@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Panel general | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Panel general</h1>
+    <p class="muted">Resumen operativo del día y estado actual de existencias.</p>
+  </div>
+</div>
+
+<section class="kpi-grid" aria-label="Indicadores principales">
+  <article class="card kpi-card">
+    <span class="kpi-label">Kg en existencia</span>
+    <strong class="kpi-value">{{ resumen['existencia_total_g'] | kg }} kg</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Ventas de hoy</span>
+    <strong class="kpi-value">{{ resumen['ventas_hoy_c'] | pesos }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Merma de hoy</span>
+    <strong class="kpi-value">{{ resumen['merma_hoy_g'] | kg }} kg</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Fiado pendiente</span>
+    <strong class="kpi-value kpi-accent">{{ resumen['fiado_pendiente_c'] | pesos }}</strong>
+  </article>
+</section>
+
+<div class="panel-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Existencias actuales</h2>
+    </div>
+    <form method="get" action="{{ url_for('panel.inicio') }}" class="filter-bar">
+      <input type="search" name="buscar" value="{{ buscar }}" placeholder="Buscar tipo o talla..." aria-label="Buscar existencias">
+      <select name="estado" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="crudo" {% if estado == 'crudo' %}selected{% endif %}>Crudo</option>
+        <option value="limpio" {% if estado == 'limpio' %}selected{% endif %}>Limpio</option>
+      </select>
+      <label class="check-pill">
+        <input type="checkbox" name="solo_bajas" value="1" {% if solo_bajas %}checked{% endif %}>
+        <span>Solo existencia baja</span>
+      </label>
+      <button type="submit" class="btn btn-secondary">Filtrar</button>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th>Talla</th>
+            <th>Estado</th>
+            <th class="num">Precio/kg</th>
+            <th class="num">Existencia (kg)</th>
+            <th>Nivel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in existencias %}
+          <tr>
+            <td><strong>{{ item['tipo'] }}</strong></td>
+            <td>{{ item['talla'] }}</td>
+            <td><span class="tag tag-{{ item['estado'] }}">{{ item['estado']|capitalize }}</span></td>
+            <td class="num">{{ item['precio_kg_c'] | pesos }}</td>
+            <td class="num"><strong>{{ item['existencia_g'] | kg }}</strong></td>
+            <td>
+              <span class="stock-pill stock-{{ item['nivel_stock'] }}">{{ item['nivel_texto'] }}</span>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="empty-cell">No se encontraron productos con esos filtros.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Ventas de hoy por tipo</h2>
+      <span class="muted">Importe y kilogramos netos</span>
+    </div>
+    <div class="chart-bars" role="img" aria-label="Gráfica de barras de ventas de hoy por tipo de camarón">
+      {% for fila in ventas_tipo %}
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span class="bar-label">{{ fila['tipo'] }}</span>
+          <span class="bar-values">{{ fila['importe_c'] | pesos }} · {{ fila['neto_g'] | kg }} kg</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: {{ fila['porcentaje_barra'] }}%"></div>
+        </div>
+      </div>
+      {% endfor %}
+      {% if not hay_ventas_hoy %}
+      <p class="muted chart-note">Sin ventas registradas el día de hoy.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

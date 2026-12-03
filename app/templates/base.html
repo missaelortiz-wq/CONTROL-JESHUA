@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Control Jeshua{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body class="{% if not g.usuario %}body-auth{% endif %}">
+  {% if g.usuario %}
+  <div class="app-shell">
+    <header class="topbar no-print">
+      <div class="topbar-brand">
+        <button type="button" class="btn-menu" id="btn-menu" aria-label="Abrir menú">&#9776;</button>
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">CJ</span>
+          <div>
+            <div class="brand-title">Control Jeshua</div>
+            <div class="brand-sub">Despicadero de Camarón</div>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-user">
+        <div class="user-badge">
+          <span class="user-name">{{ g.usuario['nombre'] }}</span>
+          <span class="role-pill role-{{ g.usuario['rol'] }}">{{ g.usuario['rol']|capitalize }}</span>
+        </div>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm">Salir</button>
+        </form>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside class="sidebar no-print" id="sidebar">
+        <nav class="nav-list" aria-label="Menú principal">
+          <a href="{{ url_for('panel.inicio') }}" class="nav-link {% if request.endpoint == 'panel.inicio' %}active{% endif %}">
+            <span>Inicio / Panel</span>
+          </a>
+        </nav>
+      </aside>
+
+      <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack no-print">
+              {% for cat, msg in messages %}
+                <div class="flash flash-{{ cat }}" role="alert">{{ msg }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% else %}
+    <main class="auth-wrapper">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for cat, msg in messages %}
+              <div class="flash flash-{{ cat }}" role="alert">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block auth_content %}{% endblock %}
+    </main>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>
