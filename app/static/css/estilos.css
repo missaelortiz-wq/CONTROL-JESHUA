@@ -314,11 +314,79 @@ body {
   color: var(--teal-600);
 }
 
-.panel-grid, .catalog-grid {
+.panel-grid, .catalog-grid, .pos-grid {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
   gap: 1.25rem;
   align-items: start;
+}
+
+.pos-grid {
+  grid-template-columns: 1fr 1.25fr;
+}
+
+.pos-total-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  background: var(--navy-900);
+  color: #fff;
+  border-radius: 10px;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-total-bar strong {
+  font-size: 1.55rem;
+  color: var(--teal-500);
+}
+
+.btn-light {
+  background: #e2e8f0;
+  color: var(--navy-900);
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.tag-contado { background: var(--ok-bg); color: var(--ok-fg); }
+.tag-fiado { background: var(--warn-bg); color: var(--warn-fg); }
+
+.nota-ticket {
+  max-width: 820px;
+}
+
+.nota-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid var(--navy-900);
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.nota-header h2 {
+  margin: 0;
+  color: var(--navy-900);
+}
+
+.nota-folio {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.nota-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
 }
 
 .grid-2 {
@@ -347,6 +415,7 @@ input[type="text"],
 input[type="password"],
 input[type="search"],
 input[type="number"],
+input[type="date"],
 select,
 textarea {
   font: inherit;
@@ -594,7 +663,7 @@ th {
 .flash-info { background: #e0f2fe; color: #075985; }
 
 @media (max-width: 960px) {
-  .panel-grid, .catalog-grid, .grid-2 {
+  .panel-grid, .catalog-grid, .pos-grid, .grid-2 {
     grid-template-columns: 1fr;
   }
   .btn-menu {

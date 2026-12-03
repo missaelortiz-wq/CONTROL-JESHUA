@@ -367,3 +367,140 @@ def rendimiento_promedio_por_tipo():
         ORDER BY t.nombre
         """
     ).fetchall()
+
+
+def listar_clientes():
+    return get_db().execute(
+        "SELECT id, nombre, telefono, notas FROM clientes WHERE activo = 1 ORDER BY nombre"
+    ).fetchall()
+
+
+def obtener_cliente(cliente_id: int):
+    return get_db().execute(
+        "SELECT id, nombre, telefono, notas FROM clientes WHERE id = ? AND activo = 1",
+        (cliente_id,),
+    ).fetchone()
+
+
+def crear_cliente(nombre: str, telefono: str = "", notas: str = "") -> int:
+    cur = get_db().execute(
+        "INSERT INTO clientes (nombre, telefono, notas) VALUES (?, ?, ?)",
+        (nombre, telefono, notas),
+    )
+    return cur.lastrowid
+
+
+def siguiente_folio_venta() -> str:
+    siguiente = get_db().execute(
+        "SELECT COALESCE(MAX(id), 0) + 1 AS sig FROM ventas"
+    ).fetchone()["sig"]
+    return f"V-{siguiente:05d}"
+
+
+def insertar_venta(
+    folio: str,
+    tipo_pago: str,
+    cliente_id: int | None,
+    total_c: int,
+    usuario_id: int,
+) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO ventas (folio, tipo_pago, cliente_id, total_c, usuario_id)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (folio, tipo_pago, cliente_id, total_c, usuario_id),
+    )
+    return cur.lastrowid
+
+
+def insertar_venta_detalle(
+    venta_id: int,
+    producto_id: int,
+    presentacion_id: int,
+    bruto_g: int,
+    tara_g: int,
+    neto_g: int,
+    precio_kg_c: int,
+    importe_c: int,
+) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO venta_detalle (
+            venta_id, producto_id, presentacion_id, bruto_g, tara_g, neto_g, precio_kg_c, importe_c
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (venta_id, producto_id, presentacion_id, bruto_g, tara_g, neto_g, precio_kg_c, importe_c),
+    )
+    return cur.lastrowid
+
+
+def listar_ventas(fecha: str = "", tipo_pago: str = ""):
+    sql = """
+        SELECT
+            v.id,
+            v.folio,
+            v.tipo_pago,
+            v.total_c,
+            v.creado_en,
+            COALESCE(c.nombre, 'Público general') AS cliente,
+            u.nombre AS usuario,
+            COALESCE(SUM(vd.neto_g), 0) AS neto_total_g
+        FROM ventas v
+        JOIN usuarios u ON u.id = v.usuario_id
+        LEFT JOIN clientes c ON c.id = v.cliente_id
+        LEFT JOIN venta_detalle vd ON vd.venta_id = v.id
+        WHERE 1 = 1
+    """
+    params: list = []
+    if fecha:
+        sql += " AND date(v.creado_en) = ?"
+        params.append(fecha)
+    if tipo_pago in ("contado", "fiado"):
+        sql += " AND v.tipo_pago = ?"
+        params.append(tipo_pago)
+    sql += """
+        GROUP BY v.id, v.folio, v.tipo_pago, v.total_c, v.creado_en, c.nombre, u.nombre
+        ORDER BY v.id DESC
+    """
+    return get_db().execute(sql, params).fetchall()
+
+
+def obtener_venta_con_detalle(venta_id: int):
+    db = get_db()
+    venta = db.execute(
+        """
+        SELECT
+            v.*,
+            COALESCE(c.nombre, 'Público general') AS cliente_nombre,
+            COALESCE(c.telefono, '') AS cliente_telefono,
+            u.nombre AS usuario_nombre
+        FROM ventas v
+        JOIN usuarios u ON u.id = v.usuario_id
+        LEFT JOIN clientes c ON c.id = v.cliente_id
+        WHERE v.id = ?
+        """,
+        (venta_id,),
+    ).fetchone()
+    if not venta:
+        return None, []
+    detalles = db.execute(
+        """
+        SELECT
+            vd.*,
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            p.estado,
+            pr.nombre AS presentacion
+        FROM venta_detalle vd
+        JOIN productos p ON p.id = vd.producto_id
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        JOIN presentaciones pr ON pr.id = vd.presentacion_id
+        WHERE vd.venta_id = ?
+        ORDER BY vd.id
+        """,
+        (venta_id,),
+    ).fetchall()
+    return venta, detalles

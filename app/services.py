@@ -350,3 +350,125 @@ def obtener_datos_despique() -> dict:
         "historial": historial,
         "promedios": promedios,
     }
+
+
+def calcular_importe_centavos(neto_g: int, precio_kg_c: int) -> int:
+    if neto_g <= 0:
+        raise ReglaNegocioError("El peso neto debe ser mayor a cero.")
+    if precio_kg_c <= 0:
+        raise ReglaNegocioError("El producto no tiene un precio válido configurado.")
+    importe = (Decimal(neto_g) / MIL) * Decimal(precio_kg_c)
+    return int(importe.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def registrar_venta(
+    lineas: list[dict],
+    tipo_pago: str,
+    cliente_id: int | None,
+    nuevo_cliente_nombre: str,
+    usuario_id: int,
+    nuevo_cliente_tel: str = "",
+) -> int:
+    if tipo_pago not in ("contado", "fiado"):
+        raise ReglaNegocioError("Selecciona un tipo de pago válido (contado o fiado).")
+    if not lineas:
+        raise ReglaNegocioError("Agrega al menos un producto a la venta.")
+
+    with transaccion_inmediata():
+        cliente_final_id: int | None = None
+        nombre_nuevo = nuevo_cliente_nombre.strip()
+        if nombre_nuevo:
+            try:
+                cliente_final_id = repo.crear_cliente(nombre_nuevo, nuevo_cliente_tel.strip())
+            except sqlite3.IntegrityError as exc:
+                raise ReglaNegocioError(f"Ya existe un cliente llamado '{nombre_nuevo}'.") from exc
+        elif cliente_id:
+            cli = repo.obtener_cliente(cliente_id)
+            if not cli:
+                raise ReglaNegocioError("El cliente seleccionado no existe.")
+            cliente_final_id = cli["id"]
+
+        if tipo_pago == "fiado" and cliente_final_id is None:
+            raise ReglaNegocioError("Las ventas de fiado requieren seleccionar o crear un cliente.")
+
+        detalles_preparados: list[dict] = []
+        requerido_por_producto: dict[int, tuple[str, int]] = {}
+        total_c = 0
+
+        for linea in lineas:
+            try:
+                producto_id = int(linea["producto_id"])
+                presentacion_id = int(linea["presentacion_id"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ReglaNegocioError("Datos de producto o presentación inválidos en la venta.") from exc
+
+            prod = repo.obtener_producto(producto_id)
+            if not prod:
+                raise ReglaNegocioError("Uno de los productos seleccionados no existe.")
+            nombre_prod = f"{prod['tipo']} {prod['talla']} ({prod['estado']})"
+            if prod["precio_kg_c"] <= 0:
+                raise ReglaNegocioError(f"El producto {nombre_prod} no tiene precio por kg.")
+
+            pres = repo.obtener_presentacion(presentacion_id)
+            if not pres:
+                raise ReglaNegocioError("Una de las presentaciones seleccionadas no existe.")
+
+            bruto_g = kg_a_gramos(linea.get("bruto_kg", ""))
+            tara_raw = linea.get("tara_kg")
+            tara_g = pres["tara_g"] if tara_raw in (None, "") else kg_a_gramos(tara_raw)
+            neto_g = calcular_peso_neto(bruto_g, tara_g)
+            importe_c = calcular_importe_centavos(neto_g, prod["precio_kg_c"])
+
+            prev_nombre, prev_g = requerido_por_producto.get(producto_id, (nombre_prod, 0))
+            requerido_por_producto[producto_id] = (prev_nombre, prev_g + neto_g)
+            total_c += importe_c
+
+            detalles_preparados.append(
+                {
+                    "producto_id": producto_id,
+                    "presentacion_id": presentacion_id,
+                    "bruto_g": bruto_g,
+                    "tara_g": tara_g,
+                    "neto_g": neto_g,
+                    "precio_kg_c": prod["precio_kg_c"],
+                    "importe_c": importe_c,
+                }
+            )
+
+        for pid, (nombre_prod, req_g) in requerido_por_producto.items():
+            disponible_g = repo.obtener_existencia_producto(pid)
+            if req_g > disponible_g:
+                raise ReglaNegocioError(
+                    f"Existencia insuficiente de {nombre_prod}: disponible {formatear_kg(disponible_g)} kg, solicitado {formatear_kg(req_g)} kg."
+                )
+
+        folio = repo.siguiente_folio_venta()
+        venta_id = repo.insertar_venta(
+            folio=folio,
+            tipo_pago=tipo_pago,
+            cliente_id=cliente_final_id,
+            total_c=total_c,
+            usuario_id=usuario_id,
+        )
+
+        for d in detalles_preparados:
+            repo.insertar_venta_detalle(
+                venta_id=venta_id,
+                producto_id=d["producto_id"],
+                presentacion_id=d["presentacion_id"],
+                bruto_g=d["bruto_g"],
+                tara_g=d["tara_g"],
+                neto_g=d["neto_g"],
+                precio_kg_c=d["precio_kg_c"],
+                importe_c=d["importe_c"],
+            )
+            repo.insertar_movimiento(
+                producto_id=d["producto_id"],
+                tipo_mov="venta",
+                delta_g=-d["neto_g"],
+                referencia_id=venta_id,
+                nota=f"Venta {folio}",
+                usuario_id=usuario_id,
+            )
+
+    return venta_id

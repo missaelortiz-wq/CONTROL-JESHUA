@@ -70,6 +70,25 @@
             <span>Despique</span>
           </a>
 
+          <a href="{{ url_for('ventas.nueva') }}" class="nav-link {% if request.endpoint == 'ventas.nueva' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="9" cy="20" r="1.5"></circle>
+              <circle cx="17" cy="20" r="1.5"></circle>
+              <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.5L21 8H7"></path>
+            </svg>
+            <span>Nueva venta</span>
+          </a>
+
+          <a href="{{ url_for('ventas.historial') }}" class="nav-link {% if request.endpoint in ('ventas.historial', 'ventas.nota') %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <path d="M14 2v6h6"></path>
+              <path d="M8 13h8"></path>
+              <path d="M8 17h5"></path>
+            </svg>
+            <span>Historial ventas</span>
+          </a>
+
           {% if g.usuario['rol'] == 'administrador' %}
           <a href="{{ url_for('catalogo.index') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('catalogo.') %}active{% endif %}">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

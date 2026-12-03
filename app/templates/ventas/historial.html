@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Historial de ventas | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Historial de ventas</h1>
+    <p class="muted">Consulta de tickets emitidos y acceso rápido a su nota imprimible.</p>
+  </div>
+  <a href="{{ url_for('ventas.nueva') }}" class="btn btn-primary">Nueva venta</a>
+</div>
+
+<section class="card">
+  <form method="get" action="{{ url_for('ventas.historial') }}" class="filter-bar">
+    <input type="date" name="fecha" value="{{ fecha }}" aria-label="Filtrar por fecha">
+    <select name="tipo_pago" aria-label="Filtrar por tipo de pago">
+      <option value="">Todos los pagos</option>
+      <option value="contado" {% if tipo_pago == 'contado' %}selected{% endif %}>Contado</option>
+      <option value="fiado" {% if tipo_pago == 'fiado' %}selected{% endif %}>Fiado</option>
+    </select>
+    <button type="submit" class="btn btn-secondary">Filtrar</button>
+    {% if fecha or tipo_pago %}
+    <a href="{{ url_for('ventas.historial') }}" class="btn btn-sm btn-light">Limpiar</a>
+    {% endif %}
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Folio</th>
+          <th>Fecha</th>
+          <th>Cliente</th>
+          <th>Pago</th>
+          <th class="num">Kg netos</th>
+          <th class="num">Total</th>
+          <th>Atendió</th>
+          <th>Nota</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in ventas %}
+        <tr>
+          <td><strong>{{ v['folio'] }}</strong></td>
+          <td>{{ v['creado_en'] }}</td>
+          <td>{{ v['cliente'] }}</td>
+          <td><span class="tag tag-{{ v['tipo_pago'] }}">{{ v['tipo_pago']|capitalize }}</span></td>
+          <td class="num">{{ v['neto_total_g'] | kg }} kg</td>
+          <td class="num"><strong>{{ v['total_c'] | pesos }}</strong></td>
+          <td>{{ v['usuario'] }}</td>
+          <td><a href="{{ url_for('ventas.nota', venta_id=v['id']) }}" class="btn btn-secondary btn-sm">Ver nota</a></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="empty-cell">No hay ventas registradas para este filtro.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

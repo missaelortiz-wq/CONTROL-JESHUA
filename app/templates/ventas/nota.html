@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Nota {{ venta['folio'] }} | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head no-print">
+  <div>
+    <h1>Nota de venta {{ venta['folio'] }}</h1>
+  </div>
+  <div class="inline-form compact">
+    <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir nota</button>
+    <a href="{{ url_for('ventas.nueva') }}" class="btn btn-secondary">Nueva venta</a>
+    <a href="{{ url_for('ventas.historial') }}" class="btn btn-light">Historial</a>
+  </div>
+</div>
+
+<article class="card nota-ticket">
+  <header class="nota-header">
+    <div>
+      <h2>Despicadero Jeshua</h2>
+      <p class="muted">Control Jeshua · Venta de camarón por peso</p>
+    </div>
+    <div class="nota-folio">
+      <strong>Folio: {{ venta['folio'] }}</strong>
+      <span>{{ venta['creado_en'] }}</span>
+    </div>
+  </header>
+
+  <div class="nota-meta">
+    <div><strong>Cliente:</strong> {{ venta['cliente_nombre'] }}</div>
+    <div><strong>Pago:</strong> {{ venta['tipo_pago']|capitalize }}</div>
+    <div><strong>Atendió:</strong> {{ venta['usuario_nombre'] }}</div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Presentación</th>
+          <th class="num">Bruto (kg)</th>
+          <th class="num">Tara (kg)</th>
+          <th class="num">Neto (kg)</th>
+          <th class="num">Precio/kg</th>
+          <th class="num">Importe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in detalles %}
+        <tr>
+          <td><strong>{{ d['tipo'] }} {{ d['talla'] }}</strong> ({{ d['estado']|capitalize }})</td>
+          <td>{{ d['presentacion'] }}</td>
+          <td class="num">{{ d['bruto_g'] | kg }}</td>
+          <td class="num">{{ d['tara_g'] | kg }}</td>
+          <td class="num"><strong>{{ d['neto_g'] | kg }}</strong></td>
+          <td class="num">{{ d['precio_kg_c'] | pesos }}</td>
+          <td class="num"><strong>{{ d['importe_c'] | pesos }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pos-total-bar">
+    <span>Total</span>
+    <strong>{{ venta['total_c'] | pesos }}</strong>
+  </div>
+</article>
+{% endblock %}

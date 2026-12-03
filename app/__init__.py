@@ -9,6 +9,7 @@ from app.blueprints.panel import bp as panel_bp
 from app.blueprints.catalogo import bp as catalogo_bp
 from app.blueprints.inventario import bp as inventario_bp
 from app.blueprints.despique import bp as despique_bp
+from app.blueprints.ventas import bp as ventas_bp
 
 
 def generar_csrf_token() -> str:
@@ -73,5 +74,6 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(catalogo_bp)
     app.register_blueprint(inventario_bp)
     app.register_blueprint(despique_bp)
+    app.register_blueprint(ventas_bp)
 
     return app
