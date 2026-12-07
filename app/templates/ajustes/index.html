@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Ajustes de inventario | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Ajustes por conteo físico</h1>
+    <p class="muted">Solo administrador. Registra la existencia física real para cuadrar mermas o diferencias.</p>
+  </div>
+</div>
+
+<div class="panel-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Aplicar ajuste</h2>
+    </div>
+    <form method="post" action="{{ url_for('ajustes.index') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="ajuste-producto">Producto</label>
+        <select id="ajuste-producto" name="producto_id" required>
+          {% for p in productos %}
+          <option value="{{ p['id'] }}">
+            {{ p['tipo'] }} — {{ p['talla'] }} {{ p['estado']|capitalize }} (Sistema: {{ p['existencia_g'] | kg }} kg)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="ajuste-conteo">Conteo físico real (kg)</label>
+        <input id="ajuste-conteo" name="conteo_kg" type="number" step="0.001" min="0" placeholder="Ej. 48.500" required>
+      </div>
+
+      <div class="field">
+        <label for="ajuste-nota">Nota / Motivo (obligatorio)</label>
+        <input id="ajuste-nota" name="nota" type="text" placeholder="Ej. Conteo cierre semanal en cámara fría" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">Guardar ajuste</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Historial de ajustes</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Producto</th>
+            <th class="num">Diferencia</th>
+            <th>Responsable</th>
+            <th>Nota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in ajustes %}
+          <tr>
+            <td>{{ a['creado_en'] }}</td>
+            <td><strong>{{ a['tipo'] }}</strong> {{ a['talla'] }} ({{ a['estado']|capitalize }})</td>
+            <td class="num"><strong>{{ '+' if a['delta_g'] > 0 else '' }}{{ a['delta_g'] | kg }} kg</strong></td>
+            <td>{{ a['usuario'] }}</td>
+            <td>{{ a['nota'] }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="empty-cell">No se han realizado ajustes de inventario.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

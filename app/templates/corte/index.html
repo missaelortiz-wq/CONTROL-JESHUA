@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Corte del día | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Corte del día</h1>
+    <p class="muted">Resumen financiero, kilos netos vendidos y merma para la fecha seleccionada.</p>
+  </div>
+  <div class="inline-form compact">
+    <form method="get" action="{{ url_for('corte.index') }}" class="inline-form compact">
+      <input type="date" name="fecha" value="{{ fecha }}" aria-label="Fecha del corte">
+      <button type="submit" class="btn btn-secondary">Consultar</button>
+    </form>
+    <a href="{{ url_for('corte.exportar_csv', fecha=fecha) }}" class="btn btn-primary">Exportar a CSV</a>
+  </div>
+</div>
+
+<section class="kpi-grid" aria-label="Resumen del corte">
+  <article class="card kpi-card">
+    <span class="kpi-label">Número de ventas</span>
+    <strong class="kpi-value">{{ resumen['num_ventas'] }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Total vendido</span>
+    <strong class="kpi-value kpi-accent">{{ resumen['total_vendido_c'] | pesos }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Contado</span>
+    <strong class="kpi-value">{{ resumen['contado_c'] | pesos }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Fiado generado</span>
+    <strong class="kpi-value">{{ resumen['fiado_generado_c'] | pesos }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Abonos cobrados</span>
+    <strong class="kpi-value">{{ resumen['abonos_cobrados_c'] | pesos }}</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Kilos netos vendidos</span>
+    <strong class="kpi-value">{{ resumen['kg_netos_g'] | kg }} kg</strong>
+  </article>
+  <article class="card kpi-card">
+    <span class="kpi-label">Merma del día</span>
+    <strong class="kpi-value">{{ resumen['merma_dia_g'] | kg }} kg</strong>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Desglose por tipo y talla ({{ fecha }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Talla</th>
+          <th>Estado</th>
+          <th class="num">Kg netos</th>
+          <th class="num">Importe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in desglose %}
+        <tr>
+          <td><strong>{{ d['tipo'] }}</strong></td>
+          <td>{{ d['talla'] }}</td>
+          <td><span class="tag tag-{{ d['estado'] }}">{{ d['estado']|capitalize }}</span></td>
+          <td class="num">{{ d['kg_netos_g'] | kg }} kg</td>
+          <td class="num"><strong>{{ d['importe_c'] | pesos }}</strong></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="empty-cell">No se registraron ventas en {{ fecha }}.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

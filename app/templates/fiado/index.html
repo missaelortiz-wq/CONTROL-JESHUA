@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Fiado y abonos | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Clientes con fiado</h1>
+    <p class="muted">Consulta de saldos pendientes y registro de abonos por venta a crédito.</p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Teléfono</th>
+          <th class="num">Total fiado</th>
+          <th class="num">Abonado</th>
+          <th class="num">Saldo pendiente</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clientes %}
+        <tr>
+          <td><strong>{{ c['nombre'] }}</strong></td>
+          <td>{{ c['telefono'] or '—' }}</td>
+          <td class="num">{{ c['total_fiado_c'] | pesos }}</td>
+          <td class="num">{{ c['total_abonado_c'] | pesos }}</td>
+          <td class="num">
+            <strong class="{% if c['saldo_c'] > 0 %}kpi-accent{% endif %}">{{ c['saldo_c'] | pesos }}</strong>
+          </td>
+          <td>
+            <a href="{{ url_for('fiado.detalle', cliente_id=c['id']) }}" class="btn btn-secondary btn-sm">Ver cuenta</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-cell">Aún no hay clientes con ventas a crédito.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

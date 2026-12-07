@@ -9,3 +9,6 @@ instance/
 .env
 .venv/
 venv/
+build/
+dist/
+*.spec

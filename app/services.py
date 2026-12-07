@@ -1,5 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import csv
+import io
 import os
 import sqlite3
 from werkzeug.security import check_password_hash
@@ -472,3 +474,136 @@ def registrar_venta(
             )
 
     return venta_id
+
+
+def obtener_corte_dia(fecha_str: str = "") -> dict:
+    fecha = fecha_str.strip() or date.today().isoformat()
+    resumen = repo.obtener_corte_dia(fecha)
+    desglose = repo.corte_por_tipo_y_talla(fecha)
+    return {
+        "fecha": fecha,
+        "resumen": resumen,
+        "desglose": desglose,
+    }
+
+
+def generar_csv_corte(fecha_str: str = "") -> tuple[str, str]:
+    corte = obtener_corte_dia(fecha_str)
+    r = corte["resumen"]
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Control Jeshua - Corte del día", corte["fecha"]])
+    writer.writerow([])
+    writer.writerow(["Indicador", "Valor"])
+    writer.writerow(["Número de ventas", r["num_ventas"]])
+    writer.writerow(["Total vendido", formatear_pesos(r["total_vendido_c"])])
+    writer.writerow(["Contado", formatear_pesos(r["contado_c"])])
+    writer.writerow(["Fiado generado", formatear_pesos(r["fiado_generado_c"])])
+    writer.writerow(["Abonos cobrados", formatear_pesos(r["abonos_cobrados_c"])])
+    writer.writerow(["Kilos netos vendidos (kg)", formatear_kg(r["kg_netos_g"])])
+    writer.writerow(["Merma del día (kg)", formatear_kg(r["merma_dia_g"])])
+    writer.writerow([])
+    writer.writerow(["Tipo", "Talla", "Estado", "Kg netos", "Importe"])
+    for d in corte["desglose"]:
+        writer.writerow([
+            d["tipo"],
+            d["talla"],
+            d["estado"].capitalize(),
+            formatear_kg(d["kg_netos_g"]),
+            formatear_pesos(d["importe_c"]),
+        ])
+    contenido = "\ufeff" + buf.getvalue()
+    return f"corte_jeshua_{corte['fecha']}.csv", contenido
+
+
+def listar_clientes_fiado() -> list[dict]:
+    clientes = []
+    for row in repo.listar_clientes_con_saldo():
+        item = dict(row)
+        item["saldo_c"] = item["total_fiado_c"] - item["total_abonado_c"]
+        if item["total_fiado_c"] > 0 or item["saldo_c"] > 0:
+            clientes.append(item)
+    return clientes
+
+
+def obtener_detalle_fiado_cliente(cliente_id: int):
+    cliente = repo.obtener_cliente(cliente_id)
+    if not cliente:
+        return None
+    ventas = []
+    saldo_total_c = 0
+    for row in repo.listar_ventas_fiado_cliente(cliente_id):
+        v = dict(row)
+        v["saldo_c"] = v["total_c"] - v["abonado_c"]
+        saldo_total_c += v["saldo_c"]
+        ventas.append(v)
+    abonos = repo.listar_abonos_cliente(cliente_id)
+    return {
+        "cliente": cliente,
+        "ventas": ventas,
+        "abonos": abonos,
+        "saldo_total_c": saldo_total_c,
+    }
+
+
+def registrar_abono(venta_id: int, monto_pesos_str: str, usuario_id: int, nota: str = "") -> dict:
+    monto_c = pesos_a_centavos(monto_pesos_str)
+    if monto_c <= 0:
+        raise ReglaNegocioError("El monto del abono debe ser mayor a cero.")
+
+    with transaccion_inmediata():
+        venta = repo.obtener_venta_fiado(venta_id)
+        if not venta or venta["tipo_pago"] != "fiado" or venta["cliente_id"] is None:
+            raise ReglaNegocioError("Venta de fiado no encontrada.")
+        saldo_actual_c = venta["total_c"] - venta["abonado_c"]
+        if saldo_actual_c <= 0:
+            raise ReglaNegocioError("Esta venta ya se encuentra liquidada.")
+        if monto_c > saldo_actual_c:
+            raise ReglaNegocioError(
+                f"El abono ({formatear_pesos(monto_c)}) supera el saldo pendiente ({formatear_pesos(saldo_actual_c)})."
+            )
+        repo.insertar_abono(
+            venta_id=venta_id,
+            cliente_id=venta["cliente_id"],
+            monto_c=monto_c,
+            nota=nota.strip(),
+            usuario_id=usuario_id,
+        )
+
+    return {
+        "cliente_id": venta["cliente_id"],
+        "folio": venta["folio"],
+        "monto_c": monto_c,
+        "nuevo_saldo_c": saldo_actual_c - monto_c,
+    }
+
+
+def registrar_ajuste_inventario(
+    producto_id: int,
+    conteo_kg_str: str,
+    nota: str,
+    usuario_id: int,
+) -> int:
+    nota_limpia = nota.strip()
+    if not nota_limpia:
+        raise ReglaNegocioError("La nota o motivo del ajuste es obligatoria.")
+    conteo_g = kg_a_gramos(conteo_kg_str)
+    if conteo_g < 0:
+        raise ReglaNegocioError("El conteo físico no puede ser negativo.")
+
+    with transaccion_inmediata():
+        prod = repo.obtener_producto(producto_id)
+        if not prod:
+            raise ReglaNegocioError("Selecciona un producto válido.")
+        actual_g = repo.obtener_existencia_producto(producto_id)
+        delta_g = conteo_g - actual_g
+        if delta_g == 0:
+            raise ReglaNegocioError("El conteo físico coincide con la existencia actual; no hay diferencia que ajustar.")
+        repo.insertar_movimiento(
+            producto_id=producto_id,
+            tipo_mov="ajuste",
+            delta_g=delta_g,
+            usuario_id=usuario_id,
+            nota=f"Conteo físico ({formatear_kg(actual_g)} -> {formatear_kg(conteo_g)} kg): {nota_limpia}",
+        )
+    return delta_g

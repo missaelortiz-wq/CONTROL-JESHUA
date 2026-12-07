@@ -504,3 +504,192 @@ def obtener_venta_con_detalle(venta_id: int):
         (venta_id,),
     ).fetchall()
     return venta, detalles
+
+
+def obtener_corte_dia(fecha: str) -> dict:
+    db = get_db()
+    ventas_row = db.execute(
+        """
+        SELECT
+            COUNT(*) AS num_ventas,
+            COALESCE(SUM(total_c), 0) AS total_vendido_c,
+            COALESCE(SUM(CASE WHEN tipo_pago = 'contado' THEN total_c ELSE 0 END), 0) AS contado_c,
+            COALESCE(SUM(CASE WHEN tipo_pago = 'fiado' THEN total_c ELSE 0 END), 0) AS fiado_generado_c
+        FROM ventas
+        WHERE date(creado_en) = ?
+        """,
+        (fecha,),
+    ).fetchone()
+
+    kg_netos_g = db.execute(
+        """
+        SELECT COALESCE(SUM(vd.neto_g), 0) AS total_g
+        FROM venta_detalle vd
+        JOIN ventas v ON v.id = vd.venta_id
+        WHERE date(v.creado_en) = ?
+        """,
+        (fecha,),
+    ).fetchone()["total_g"]
+
+    abonos_cobrados_c = db.execute(
+        """
+        SELECT COALESCE(SUM(monto_c), 0) AS total_c
+        FROM abonos
+        WHERE date(creado_en) = ?
+        """,
+        (fecha,),
+    ).fetchone()["total_c"]
+
+    merma_dia_g = db.execute(
+        """
+        SELECT COALESCE(SUM(merma_g), 0) AS total_g
+        FROM despiques
+        WHERE date(creado_en) = ?
+        """,
+        (fecha,),
+    ).fetchone()["total_g"]
+
+    return {
+        "fecha": fecha,
+        "num_ventas": ventas_row["num_ventas"],
+        "total_vendido_c": ventas_row["total_vendido_c"],
+        "contado_c": ventas_row["contado_c"],
+        "fiado_generado_c": ventas_row["fiado_generado_c"],
+        "abonos_cobrados_c": abonos_cobrados_c,
+        "kg_netos_g": kg_netos_g,
+        "merma_dia_g": merma_dia_g,
+    }
+
+
+def corte_por_tipo_y_talla(fecha: str):
+    return get_db().execute(
+        """
+        SELECT
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            p.estado,
+            COALESCE(SUM(vd.neto_g), 0) AS kg_netos_g,
+            COALESCE(SUM(vd.importe_c), 0) AS importe_c
+        FROM venta_detalle vd
+        JOIN ventas v ON v.id = vd.venta_id
+        JOIN productos p ON p.id = vd.producto_id
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        WHERE date(v.creado_en) = ?
+        GROUP BY t.nombre, ta.nombre, ta.orden, p.estado
+        ORDER BY t.nombre, ta.orden, p.estado
+        """,
+        (fecha,),
+    ).fetchall()
+
+
+def listar_clientes_con_saldo():
+    return get_db().execute(
+        """
+        SELECT
+            c.id,
+            c.nombre,
+            c.telefono,
+            COALESCE((
+                SELECT SUM(v.total_c) FROM ventas v
+                WHERE v.cliente_id = c.id AND v.tipo_pago = 'fiado'
+            ), 0) AS total_fiado_c,
+            COALESCE((
+                SELECT SUM(a.monto_c) FROM abonos a
+                WHERE a.cliente_id = c.id
+            ), 0) AS total_abonado_c
+        FROM clientes c
+        WHERE c.activo = 1
+        ORDER BY c.nombre
+        """
+    ).fetchall()
+
+
+def listar_ventas_fiado_cliente(cliente_id: int):
+    return get_db().execute(
+        """
+        SELECT
+            v.id,
+            v.folio,
+            v.total_c,
+            v.creado_en,
+            COALESCE((SELECT SUM(a.monto_c) FROM abonos a WHERE a.venta_id = v.id), 0) AS abonado_c
+        FROM ventas v
+        WHERE v.cliente_id = ? AND v.tipo_pago = 'fiado'
+        ORDER BY v.id DESC
+        """,
+        (cliente_id,),
+    ).fetchall()
+
+
+def listar_abonos_cliente(cliente_id: int):
+    return get_db().execute(
+        """
+        SELECT
+            a.id,
+            a.monto_c,
+            a.nota,
+            a.creado_en,
+            v.folio,
+            u.nombre AS usuario
+        FROM abonos a
+        JOIN ventas v ON v.id = a.venta_id
+        JOIN usuarios u ON u.id = a.usuario_id
+        WHERE a.cliente_id = ?
+        ORDER BY a.id DESC
+        """,
+        (cliente_id,),
+    ).fetchall()
+
+
+def obtener_venta_fiado(venta_id: int):
+    return get_db().execute(
+        """
+        SELECT
+            v.id,
+            v.folio,
+            v.cliente_id,
+            v.tipo_pago,
+            v.total_c,
+            COALESCE((SELECT SUM(a.monto_c) FROM abonos a WHERE a.venta_id = v.id), 0) AS abonado_c
+        FROM ventas v
+        WHERE v.id = ?
+        """,
+        (venta_id,),
+    ).fetchone()
+
+
+def insertar_abono(venta_id: int, cliente_id: int, monto_c: int, nota: str, usuario_id: int) -> int:
+    cur = get_db().execute(
+        """
+        INSERT INTO abonos (venta_id, cliente_id, monto_c, nota, usuario_id)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (venta_id, cliente_id, monto_c, nota, usuario_id),
+    )
+    return cur.lastrowid
+
+
+def listar_ajustes_recientes(limite: int = 30):
+    return get_db().execute(
+        """
+        SELECT
+            m.id,
+            m.delta_g,
+            m.nota,
+            m.creado_en,
+            t.nombre AS tipo,
+            ta.nombre AS talla,
+            p.estado,
+            u.nombre AS usuario
+        FROM movimientos m
+        JOIN productos p ON p.id = m.producto_id
+        JOIN tipos t ON t.id = p.tipo_id
+        JOIN tallas ta ON ta.id = p.talla_id
+        JOIN usuarios u ON u.id = m.usuario_id
+        WHERE m.tipo_mov = 'ajuste'
+        ORDER BY m.id DESC
+        LIMIT ?
+        """,
+        (limite,),
+    ).fetchall()

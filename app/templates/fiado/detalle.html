@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ cliente['nombre'] }} | Fiado | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cuenta de {{ cliente['nombre'] }}</h1>
+    <p class="muted">Teléfono: {{ cliente['telefono'] or 'Sin teléfono' }} · Saldo total pendiente: <strong>{{ saldo_total_c | pesos }}</strong></p>
+  </div>
+  <a href="{{ url_for('fiado.index') }}" class="btn btn-light">Volver a clientes</a>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Ventas a crédito</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Folio</th>
+          <th>Fecha</th>
+          <th class="num">Total</th>
+          <th class="num">Abonado</th>
+          <th class="num">Saldo</th>
+          <th>Registrar abono</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in ventas %}
+        <tr>
+          <td><a href="{{ url_for('ventas.nota', venta_id=v['id']) }}"><strong>{{ v['folio'] }}</strong></a></td>
+          <td>{{ v['creado_en'] }}</td>
+          <td class="num">{{ v['total_c'] | pesos }}</td>
+          <td class="num">{{ v['abonado_c'] | pesos }}</td>
+          <td class="num"><strong>{{ v['saldo_c'] | pesos }}</strong></td>
+          <td>
+            {% if v['saldo_c'] > 0 %}
+            <form method="post" action="{{ url_for('fiado.abonar') }}" class="inline-form compact">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="cliente_id" value="{{ cliente['id'] }}">
+              <input type="hidden" name="venta_id" value="{{ v['id'] }}">
+              <input type="number" name="monto" step="0.01" min="0.01" max="{{ '%.2f' % (v['saldo_c'] / 100) }}" placeholder="Monto $" required>
+              <input type="text" name="nota" placeholder="Nota (opcional)">
+              <button type="submit" class="btn btn-primary btn-sm">Abonar</button>
+            </form>
+            {% else %}
+            <span class="stock-pill stock-normal">Liquidada</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-cell">Este cliente no tiene ventas a crédito.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card section-gap">
+  <div class="card-head">
+    <h2>Historial de abonos</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Folio</th>
+          <th class="num">Monto</th>
+          <th>Recibió</th>
+          <th>Nota</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in abonos %}
+        <tr>
+          <td>{{ a['creado_en'] }}</td>
+          <td><strong>{{ a['folio'] }}</strong></td>
+          <td class="num"><strong>{{ a['monto_c'] | pesos }}</strong></td>
+          <td>{{ a['usuario'] }}</td>
+          <td>{{ a['nota'] or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="empty-cell">Sin abonos registrados.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

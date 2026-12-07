@@ -89,7 +89,35 @@
             <span>Historial ventas</span>
           </a>
 
+          <a href="{{ url_for('fiado.index') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('fiado.') %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>Fiado y abonos</span>
+          </a>
+
+          <a href="{{ url_for('corte.index') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('corte.') %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <path d="M16 2v4"></path>
+              <path d="M8 2v4"></path>
+              <path d="M3 10h18"></path>
+            </svg>
+            <span>Corte del día</span>
+          </a>
+
           {% if g.usuario['rol'] == 'administrador' %}
+          <a href="{{ url_for('ajustes.index') }}" class="nav-link {% if request.endpoint == 'ajustes.index' %}active{% endif %}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span>Ajustes de inventario</span>
+          </a>
+
           <a href="{{ url_for('catalogo.index') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('catalogo.') %}active{% endif %}">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M4 6h16"></path>
