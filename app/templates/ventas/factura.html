@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Factura interna {{ venta['folio'] }} | Control Jeshua{% endblock %}
+{% block content %}
+<div class="page-head no-print">
+  <div>
+    <h1>Factura interna {{ venta['folio'] }}</h1>
+    <p class="muted">Comprobante interno, sin validez fiscal.</p>
+  </div>
+  <div class="inline-form compact">
+    <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir factura</button>
+    <a href="{{ url_for('ventas.nota', venta_id=venta['id']) }}" class="btn btn-secondary">Ver nota</a>
+    <a href="{{ url_for('ventas.historial') }}" class="btn btn-light">Historial</a>
+  </div>
+</div>
+
+<section class="card no-print section-gap-bottom">
+  <form method="post" action="{{ url_for('ventas.factura', venta_id=venta['id']) }}" class="inline-form compact">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="factura_nombre" value="{{ venta['cliente_nombre'] if venta['cliente_nombre'] != 'Público general' else '' }}" placeholder="Nombre del cliente (opcional)">
+    <input type="text" name="factura_rfc" value="{{ venta['cliente_rfc'] }}" placeholder="RFC (opcional)">
+    <button type="submit" class="btn btn-secondary btn-sm">Actualizar datos cliente</button>
+  </form>
+</section>
+
+<article class="card nota-ticket">
+  <header class="nota-header">
+    <div>
+      <h2>Despicadero Jeshua</h2>
+      <p class="muted">Factura interna · Control Jeshua</p>
+    </div>
+    <div class="nota-folio">
+      <strong>Folio: {{ venta['folio'] }}</strong>
+      <span>Fecha: {{ venta['creado_en'] }}</span>
+    </div>
+  </header>
+
+  <div class="nota-meta">
+    <div><strong>Cliente:</strong> {{ venta['cliente_nombre'] }}</div>
+    <div><strong>RFC:</strong> {{ venta['cliente_rfc'] or 'N/A' }}</div>
+    <div><strong>Pago:</strong> {{ venta['tipo_pago']|capitalize }}</div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th class="num">Kg netos</th>
+          <th class="num">Precio/kg</th>
+          <th class="num">Importe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in detalles %}
+        <tr>
+          <td><strong>{{ d['tipo'] }} {{ d['talla'] }}</strong> ({{ d['estado']|capitalize }})</td>
+          <td class="num"><strong>{{ d['neto_g'] | kg }}</strong></td>
+          <td class="num">{{ d['precio_kg_c'] | pesos }}</td>
+          <td class="num"><strong>{{ d['importe_c'] | pesos }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pos-total-bar">
+    <span>Total</span>
+    <strong>{{ venta['total_c'] | pesos }}</strong>
+  </div>
+
+  <p class="factura-legend">Comprobante interno, sin validez fiscal</p>
+</article>
+{% endblock %}

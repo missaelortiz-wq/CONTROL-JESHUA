@@ -23,7 +23,7 @@ def test_despique_reglas_y_movimientos(app, client):
             """
             SELECT p.id, p.tipo_id FROM productos p
             JOIN tipos t ON t.id = p.tipo_id
-            WHERE t.nombre = 'Blanco' AND p.estado = 'crudo'
+            WHERE t.nombre = 'Camarón de laguna con cabeza' AND p.estado = 'crudo'
             LIMIT 1
             """
         ).fetchone()
@@ -31,6 +31,14 @@ def test_despique_reglas_y_movimientos(app, client):
             """
             SELECT p.id FROM productos p
             WHERE p.tipo_id = ? AND p.estado = 'limpio'
+            LIMIT 1
+            """,
+            (crudo["tipo_id"],),
+        ).fetchone()
+        cocido = db.execute(
+            """
+            SELECT p.id FROM productos p
+            WHERE p.tipo_id = ? AND p.estado = 'cocido'
             LIMIT 1
             """,
             (crudo["tipo_id"],),
@@ -45,13 +53,13 @@ def test_despique_reglas_y_movimientos(app, client):
         ).fetchone()
         sin_envase_id = db.execute("SELECT id FROM presentaciones WHERE nombre = 'Sin envase'").fetchone()["id"]
 
-    # Cargar 40 kg de crudo
+    # Cargar 50 kg de crudo
     client.post(
         "/entradas",
         data={
             "producto_id": crudo["id"],
             "presentacion_id": sin_envase_id,
-            "bruto_kg": "40",
+            "bruto_kg": "50",
             "csrf_token": token,
         },
         follow_redirects=True,
@@ -64,7 +72,8 @@ def test_despique_reglas_y_movimientos(app, client):
             "producto_crudo_id": crudo["id"],
             "producto_limpio_id": limpio["id"],
             "entrada_kg": "10",
-            "salida_kg": "10.5",
+            "limpio_kg": "10.5",
+            "cocido_kg": "0",
             "csrf_token": token,
         },
         follow_redirects=True,
@@ -78,35 +87,39 @@ def test_despique_reglas_y_movimientos(app, client):
             "producto_crudo_id": crudo["id"],
             "producto_limpio_id": otro_limpio["id"],
             "entrada_kg": "10",
-            "salida_kg": "6.5",
+            "limpio_kg": "6.5",
+            "cocido_kg": "0",
             "csrf_token": token,
         },
         follow_redirects=True,
     )
     assert "mismo tipo" in r_tipo.data.decode("utf-8").lower()
 
-    # Despicar más de lo que hay (50 > 40) se rechaza
+    # Despicar más de lo que hay (60 > 50) se rechaza
     r_stock = client.post(
         "/despique",
         data={
             "producto_crudo_id": crudo["id"],
             "producto_limpio_id": limpio["id"],
-            "entrada_kg": "50",
-            "salida_kg": "30",
+            "entrada_kg": "60",
+            "limpio_kg": "30",
+            "cocido_kg": "0",
             "csrf_token": token,
         },
         follow_redirects=True,
     )
     assert "insuficiente" in r_stock.data.decode("utf-8").lower()
 
-    # Despique 1: 10 kg -> 6.5 kg = 65.00 % y merma 3.5 kg
+    # Despique 1 (doble salida): 10 kg crudo -> 4 kg limpio + 2.5 kg cocido = merma 3.5 kg y 65.00 %
     r1 = client.post(
         "/despique",
         data={
             "producto_crudo_id": crudo["id"],
             "producto_limpio_id": limpio["id"],
+            "producto_cocido_id": cocido["id"],
             "entrada_kg": "10",
-            "salida_kg": "6.5",
+            "limpio_kg": "4",
+            "cocido_kg": "2.5",
             "nota": "Lote 1",
             "csrf_token": token,
         },
@@ -116,14 +129,15 @@ def test_despique_reglas_y_movimientos(app, client):
     assert "3.50 kg" in html1
     assert "65.00 %" in html1
 
-    # Despique 2: 25 kg -> 16.25 kg = 65.00 % y merma 8.75 kg
+    # Despique 2: 25 kg -> 16.25 kg limpio = 65.00 % y merma 8.75 kg
     r2 = client.post(
         "/despique",
         data={
             "producto_crudo_id": crudo["id"],
             "producto_limpio_id": limpio["id"],
             "entrada_kg": "25",
-            "salida_kg": "16.25",
+            "limpio_kg": "16.25",
+            "cocido_kg": "0",
             "nota": "Lote 2",
             "csrf_token": token,
         },
@@ -133,7 +147,7 @@ def test_despique_reglas_y_movimientos(app, client):
     assert "8.75 kg" in html2
     assert "65.00 %" in html2
 
-    # Verificar existencias exactas: 40 - 10 - 25 = 5 kg crudo; 6.5 + 16.25 = 22.75 kg limpio
+    # Verificar existencias exactas: 50 - 10 - 25 = 15 kg crudo; 4 + 16.25 = 20.25 kg limpio; 2.5 kg cocido
     with app.app_context():
         db = get_db()
         ex_crudo = db.execute(
@@ -144,8 +158,13 @@ def test_despique_reglas_y_movimientos(app, client):
             "SELECT COALESCE(SUM(delta_g), 0) FROM movimientos WHERE producto_id = ?",
             (limpio["id"],),
         ).fetchone()[0]
-        assert ex_crudo == 5000
-        assert ex_limpio == 22750
+        ex_cocido = db.execute(
+            "SELECT COALESCE(SUM(delta_g), 0) FROM movimientos WHERE producto_id = ?",
+            (cocido["id"],),
+        ).fetchone()[0]
+        assert ex_crudo == 15000
+        assert ex_limpio == 20250
+        assert ex_cocido == 2500
 
     # Historial y panel reflejan merma total de hoy (3.5 + 8.75 = 12.25 kg)
     panel_html = client.get("/").data.decode("utf-8")

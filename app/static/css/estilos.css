@@ -395,6 +395,44 @@ body {
   gap: 0.9rem;
 }
 
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+}
+
+.section-gap-bottom {
+  margin-bottom: 1rem;
+}
+
+.input-sm {
+  width: 105px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.live-warn {
+  padding: 0.7rem 0.95rem;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid #f59e0b;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.factura-legend {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
 .filter-bar, .inline-form {
   display: flex;
   flex-wrap: wrap;
@@ -597,6 +635,7 @@ th {
 .stock-normal { background: var(--ok-bg); color: var(--ok-fg); }
 
 .tag-crudo { background: #e0f2fe; color: #075985; }
+.tag-cocido { background: #ffedd5; color: #9a3412; }
 .tag-limpio { background: var(--teal-100); color: #115e59; }
 
 .chart-bars {
@@ -660,10 +699,11 @@ th {
 
 .flash-error { background: var(--danger-bg); color: var(--danger-fg); }
 .flash-exito { background: var(--ok-bg); color: var(--ok-fg); }
+.flash-aviso { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid #f59e0b; }
 .flash-info { background: #e0f2fe; color: #075985; }
 
 @media (max-width: 960px) {
-  .panel-grid, .catalog-grid, .pos-grid, .grid-2 {
+  .panel-grid, .catalog-grid, .pos-grid, .grid-2, .grid-3 {
     grid-template-columns: 1fr;
   }
   .btn-menu {

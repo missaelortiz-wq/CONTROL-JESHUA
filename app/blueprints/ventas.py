@@ -2,7 +2,7 @@ import json
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from app import repositories as repo
 from app.blueprints import login_required
-from app.services import ReglaNegocioError, registrar_venta
+from app.services import ReglaNegocioError, actualizar_datos_factura, registrar_venta
 
 bp = Blueprint("ventas", __name__, url_prefix="/ventas")
 
@@ -49,16 +49,24 @@ def nueva():
             cliente_id = int(cli_raw) if cli_raw else None
             nuevo_cliente = request.form.get("nuevo_cliente_nombre", "")
             nuevo_tel = request.form.get("nuevo_cliente_telefono", "")
-            venta_id = registrar_venta(
+            nuevo_rfc = request.form.get("nuevo_cliente_rfc", "")
+            factura_nombre = request.form.get("factura_nombre", "")
+            factura_rfc = request.form.get("factura_rfc", "")
+            res = registrar_venta(
                 lineas=lineas,
                 tipo_pago=tipo_pago,
                 cliente_id=cliente_id,
                 nuevo_cliente_nombre=nuevo_cliente,
                 nuevo_cliente_tel=nuevo_tel,
+                nuevo_cliente_rfc=nuevo_rfc,
+                factura_nombre=factura_nombre,
+                factura_rfc=factura_rfc,
                 usuario_id=g.usuario["id"],
             )
             flash("Venta registrada correctamente.", "exito")
-            return redirect(url_for("ventas.nota", venta_id=venta_id))
+            for aviso in res["avisos"]:
+                flash(aviso, "aviso")
+            return redirect(url_for("ventas.nota", venta_id=res["venta_id"]))
         except (ValueError, ReglaNegocioError) as err:
             flash(str(err), "error")
 
@@ -94,3 +102,24 @@ def nota(venta_id: int):
     if not venta:
         abort(404, description="Nota de venta no encontrada.")
     return render_template("ventas/nota.html", venta=venta, detalles=detalles)
+
+
+@bp.route("/<int:venta_id>/factura", methods=["GET", "POST"])
+@login_required
+def factura(venta_id: int):
+    if request.method == "POST":
+        try:
+            actualizar_datos_factura(
+                venta_id,
+                request.form.get("factura_nombre", ""),
+                request.form.get("factura_rfc", ""),
+            )
+            flash("Datos del cliente actualizados en la factura.", "exito")
+        except ReglaNegocioError as err:
+            flash(str(err), "error")
+        return redirect(url_for("ventas.factura", venta_id=venta_id))
+
+    venta, detalles = repo.obtener_venta_con_detalle(venta_id)
+    if not venta:
+        abort(404, description="Factura no encontrada.")
+    return render_template("ventas/factura.html", venta=venta, detalles=detalles)

@@ -72,7 +72,7 @@ def listar_existencias(buscar: str = "", estado: str = "", solo_bajas: bool = Fa
         WHERE p.activo = 1
     """
     params: list = []
-    if estado in ("crudo", "limpio"):
+    if estado in ("crudo", "cocido", "limpio"):
         sql += " AND p.estado = ?"
         params.append(estado)
     if buscar:
@@ -143,30 +143,57 @@ def crear_talla(nombre: str, orden: int) -> int:
 
 def listar_presentaciones():
     return get_db().execute(
-        "SELECT id, nombre, tara_g, activo FROM presentaciones WHERE activo = 1 ORDER BY tara_g DESC, nombre"
+        """
+        SELECT id, nombre, tara_g, peso_min_g, peso_max_g, activo
+        FROM presentaciones
+        WHERE activo = 1
+        ORDER BY tara_g DESC, nombre
+        """
     ).fetchall()
 
 
 def obtener_presentacion(presentacion_id: int):
     return get_db().execute(
-        "SELECT id, nombre, tara_g FROM presentaciones WHERE id = ? AND activo = 1",
+        """
+        SELECT id, nombre, tara_g, peso_min_g, peso_max_g
+        FROM presentaciones
+        WHERE id = ? AND activo = 1
+        """,
         (presentacion_id,),
     ).fetchone()
 
 
-def crear_presentacion(nombre: str, tara_g: int) -> int:
+def crear_presentacion(nombre: str, tara_g: int, peso_min_g: int = 0, peso_max_g: int = 0) -> int:
     cur = get_db().execute(
-        "INSERT INTO presentaciones (nombre, tara_g) VALUES (?, ?)",
-        (nombre, tara_g),
+        """
+        INSERT INTO presentaciones (nombre, tara_g, peso_min_g, peso_max_g)
+        VALUES (?, ?, ?, ?)
+        """,
+        (nombre, tara_g, peso_min_g, peso_max_g),
     )
     return cur.lastrowid
 
 
-def actualizar_tara_presentacion(presentacion_id: int, tara_g: int) -> int:
-    cur = get_db().execute(
-        "UPDATE presentaciones SET tara_g = ? WHERE id = ? AND activo = 1",
-        (tara_g, presentacion_id),
-    )
+def actualizar_presentacion(
+    presentacion_id: int,
+    tara_g: int,
+    peso_min_g: int | None = None,
+    peso_max_g: int | None = None,
+) -> int:
+    if peso_min_g is None or peso_max_g is None:
+        cur = get_db().execute(
+            "UPDATE presentaciones SET tara_g = ? WHERE id = ? AND activo = 1",
+            (tara_g, presentacion_id),
+        )
+    else:
+        cur = get_db().execute(
+            """
+            UPDATE presentaciones
+            SET tara_g = ?, peso_min_g = ?, peso_max_g = ?
+            WHERE id = ? AND activo = 1
+            """,
+            (tara_g, peso_min_g, peso_max_g, presentacion_id),
+        )
     return cur.rowcount
 
 
@@ -187,7 +214,7 @@ def listar_productos(estado: str = ""):
         WHERE p.activo = 1
     """
     params: list = []
-    if estado in ("crudo", "limpio"):
+    if estado in ("crudo", "cocido", "limpio"):
         sql += " AND p.estado = ?"
         params.append(estado)
     sql += " ORDER BY t.nombre, ta.orden, p.estado"
@@ -293,7 +320,7 @@ def listar_productos_con_existencia(estado: str = ""):
         WHERE p.activo = 1
     """
     params: list = []
-    if estado in ("crudo", "limpio"):
+    if estado in ("crudo", "cocido", "limpio"):
         sql += " AND p.estado = ?"
         params.append(estado)
     sql += " GROUP BY p.id, p.tipo_id, p.talla_id, t.nombre, ta.nombre, p.estado, p.precio_kg_c"
@@ -303,8 +330,11 @@ def listar_productos_con_existencia(estado: str = ""):
 
 def insertar_despique(
     producto_crudo_id: int,
-    producto_limpio_id: int,
+    producto_limpio_id: int | None,
+    producto_cocido_id: int | None,
     entrada_g: int,
+    limpio_g: int,
+    cocido_g: int,
     salida_g: int,
     merma_g: int,
     nota: str,
@@ -313,11 +343,23 @@ def insertar_despique(
     cur = get_db().execute(
         """
         INSERT INTO despiques (
-            producto_crudo_id, producto_limpio_id, entrada_g, salida_g, merma_g, nota, usuario_id
+            producto_crudo_id, producto_limpio_id, producto_cocido_id,
+            entrada_g, limpio_g, cocido_g, salida_g, merma_g, nota, usuario_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (producto_crudo_id, producto_limpio_id, entrada_g, salida_g, merma_g, nota, usuario_id),
+        (
+            producto_crudo_id,
+            producto_limpio_id,
+            producto_cocido_id,
+            entrada_g,
+            limpio_g,
+            cocido_g,
+            salida_g,
+            merma_g,
+            nota,
+            usuario_id,
+        ),
     )
     return cur.lastrowid
 
@@ -328,6 +370,8 @@ def listar_despiques(limite: int = 50):
         SELECT
             d.id,
             d.entrada_g,
+            d.limpio_g,
+            d.cocido_g,
             d.salida_g,
             d.merma_g,
             d.nota,
@@ -335,13 +379,16 @@ def listar_despiques(limite: int = 50):
             tc.nombre AS tipo,
             tac.nombre AS talla_crudo,
             tal.nombre AS talla_limpio,
+            tacoc.nombre AS talla_cocido,
             u.nombre AS usuario
         FROM despiques d
         JOIN productos pc ON pc.id = d.producto_crudo_id
-        JOIN productos pl ON pl.id = d.producto_limpio_id
+        LEFT JOIN productos pl ON pl.id = d.producto_limpio_id
+        LEFT JOIN productos pcoc ON pcoc.id = d.producto_cocido_id
         JOIN tipos tc ON tc.id = pc.tipo_id
         JOIN tallas tac ON tac.id = pc.talla_id
-        JOIN tallas tal ON tal.id = pl.talla_id
+        LEFT JOIN tallas tal ON tal.id = pl.talla_id
+        LEFT JOIN tallas tacoc ON tacoc.id = pcoc.talla_id
         JOIN usuarios u ON u.id = d.usuario_id
         ORDER BY d.id DESC
         LIMIT ?
@@ -371,21 +418,21 @@ def rendimiento_promedio_por_tipo():
 
 def listar_clientes():
     return get_db().execute(
-        "SELECT id, nombre, telefono, notas FROM clientes WHERE activo = 1 ORDER BY nombre"
+        "SELECT id, nombre, telefono, rfc, notas FROM clientes WHERE activo = 1 ORDER BY nombre"
     ).fetchall()
 
 
 def obtener_cliente(cliente_id: int):
     return get_db().execute(
-        "SELECT id, nombre, telefono, notas FROM clientes WHERE id = ? AND activo = 1",
+        "SELECT id, nombre, telefono, rfc, notas FROM clientes WHERE id = ? AND activo = 1",
         (cliente_id,),
     ).fetchone()
 
 
-def crear_cliente(nombre: str, telefono: str = "", notas: str = "") -> int:
+def crear_cliente(nombre: str, telefono: str = "", rfc: str = "", notas: str = "") -> int:
     cur = get_db().execute(
-        "INSERT INTO clientes (nombre, telefono, notas) VALUES (?, ?, ?)",
-        (nombre, telefono, notas),
+        "INSERT INTO clientes (nombre, telefono, rfc, notas) VALUES (?, ?, ?, ?)",
+        (nombre, telefono, rfc, notas),
     )
     return cur.lastrowid
 
@@ -403,15 +450,25 @@ def insertar_venta(
     cliente_id: int | None,
     total_c: int,
     usuario_id: int,
+    factura_nombre: str = "",
+    factura_rfc: str = "",
 ) -> int:
     cur = get_db().execute(
         """
-        INSERT INTO ventas (folio, tipo_pago, cliente_id, total_c, usuario_id)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO ventas (folio, tipo_pago, cliente_id, factura_nombre, factura_rfc, total_c, usuario_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (folio, tipo_pago, cliente_id, total_c, usuario_id),
+        (folio, tipo_pago, cliente_id, factura_nombre, factura_rfc, total_c, usuario_id),
     )
     return cur.lastrowid
+
+
+def actualizar_datos_factura(venta_id: int, factura_nombre: str, factura_rfc: str) -> int:
+    cur = get_db().execute(
+        "UPDATE ventas SET factura_nombre = ?, factura_rfc = ? WHERE id = ?",
+        (factura_nombre, factura_rfc, venta_id),
+    )
+    return cur.rowcount
 
 
 def insertar_venta_detalle(
@@ -473,8 +530,9 @@ def obtener_venta_con_detalle(venta_id: int):
         """
         SELECT
             v.*,
-            COALESCE(c.nombre, 'Público general') AS cliente_nombre,
+            COALESCE(NULLIF(v.factura_nombre, ''), c.nombre, 'Público general') AS cliente_nombre,
             COALESCE(c.telefono, '') AS cliente_telefono,
+            COALESCE(NULLIF(v.factura_rfc, ''), c.rfc, '') AS cliente_rfc,
             u.nombre AS usuario_nombre
         FROM ventas v
         JOIN usuarios u ON u.id = v.usuario_id

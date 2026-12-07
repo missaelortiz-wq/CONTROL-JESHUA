@@ -29,7 +29,13 @@
           <label for="entrada-presentacion">Presentación</label>
           <select id="entrada-presentacion" name="presentacion_id" required>
             {% for pres in presentaciones %}
-            <option value="{{ pres['id'] }}" data-tara-g="{{ pres['tara_g'] }}">{{ pres['nombre'] }} ({{ pres['tara_g'] | kg }} kg)</option>
+            <option value="{{ pres['id'] }}"
+                    data-tara-g="{{ pres['tara_g'] }}"
+                    data-peso-min-g="{{ pres['peso_min_g'] }}"
+                    data-peso-max-g="{{ pres['peso_max_g'] }}"
+                    data-nombre="{{ pres['nombre'] }}">
+              {{ pres['nombre'] }} (tara {{ pres['tara_g'] | kg }} kg)
+            </option>
             {% endfor %}
           </select>
         </div>
@@ -54,6 +60,8 @@
         <label for="entrada-nota">Nota (opcional)</label>
         <input id="entrada-nota" name="nota" type="text" placeholder="Ej. Lancha mañana, proveedor local">
       </div>
+
+      <div class="live-warn hidden" id="entrada-aviso-box" role="status"></div>
 
       <button type="submit" class="btn btn-primary btn-lg" id="btn-guardar-entrada">Registrar entrada</button>
     </form>

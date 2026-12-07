@@ -33,7 +33,11 @@
           <label for="pos-presentacion">Presentación</label>
           <select id="pos-presentacion">
             {% for pr in presentaciones %}
-            <option value="{{ pr['id'] }}" data-nombre="{{ pr['nombre'] }}" data-tara-g="{{ pr['tara_g'] }}">
+            <option value="{{ pr['id'] }}"
+                    data-nombre="{{ pr['nombre'] }}"
+                    data-tara-g="{{ pr['tara_g'] }}"
+                    data-peso-min-g="{{ pr['peso_min_g'] }}"
+                    data-peso-max-g="{{ pr['peso_max_g'] }}">
               {{ pr['nombre'] }} ({{ pr['tara_g'] | kg }} kg)
             </option>
             {% endfor %}
@@ -60,6 +64,8 @@
           <div class="live-box" id="pos-importe-box">$0.00</div>
         </div>
       </div>
+
+      <div class="live-warn hidden" id="pos-aviso-box" role="status"></div>
 
       <button type="button" class="btn btn-secondary btn-lg btn-block" id="btn-agregar-carrito">
         Agregar a la venta
@@ -122,7 +128,7 @@
         </div>
       </div>
 
-      <div class="grid-2" id="pos-nuevo-cliente-wrap">
+      <div class="grid-3" id="pos-nuevo-cliente-wrap">
         <div class="field">
           <label for="pos-nuevo-cliente">O crear cliente nuevo</label>
           <input id="pos-nuevo-cliente" name="nuevo_cliente_nombre" type="text" placeholder="Nombre del cliente (opcional)">
@@ -130,6 +136,10 @@
         <div class="field">
           <label for="pos-nuevo-tel">Teléfono (opcional)</label>
           <input id="pos-nuevo-tel" name="nuevo_cliente_telefono" type="text" placeholder="Ej. 6671234567">
+        </div>
+        <div class="field">
+          <label for="pos-nuevo-rfc">RFC (opcional)</label>
+          <input id="pos-nuevo-rfc" name="nuevo_cliente_rfc" type="text" placeholder="Ej. XAXX010101000">
         </div>
       </div>
 

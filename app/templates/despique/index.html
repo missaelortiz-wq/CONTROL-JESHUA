@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>Despique de camarón</h1>
-    <p class="muted">Transformación de camarón crudo a limpio del mismo tipo con cálculo automático de merma y rendimiento.</p>
+    <p class="muted">De un producto crudo puedes obtener kg limpio, kg cocido o ambos (mismo tipo).</p>
   </div>
 </div>
 
@@ -27,34 +27,51 @@
       </div>
 
       <div class="field">
-        <label for="despique-limpio">Producto limpio (destino, mismo tipo)</label>
-        <select id="despique-limpio" name="producto_limpio_id" required>
-          {% for prod in limpios %}
-          <option value="{{ prod['id'] }}" data-tipo-id="{{ prod['tipo_id'] }}">
-            {{ prod['tipo'] }} — {{ prod['talla'] }} Limpio ({{ prod['existencia_g'] | kg }} kg)
-          </option>
-          {% endfor %}
-        </select>
+        <label for="despique-entrada">Kg de entrada (crudo)</label>
+        <input id="despique-entrada" name="entrada_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 10.000" required>
       </div>
 
       <div class="grid-2">
         <div class="field">
-          <label for="despique-entrada">Kg de entrada (crudo)</label>
-          <input id="despique-entrada" name="entrada_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000" required>
+          <label for="despique-limpio">Destino limpio (opcional)</label>
+          <select id="despique-limpio" name="producto_limpio_id">
+            {% for prod in limpios %}
+            <option value="{{ prod['id'] }}" data-tipo-id="{{ prod['tipo_id'] }}">
+              {{ prod['tipo'] }} — {{ prod['talla'] }} Limpio ({{ prod['existencia_g'] | kg }} kg)
+            </option>
+            {% endfor %}
+          </select>
         </div>
         <div class="field">
-          <label for="despique-salida">Kg de salida (limpio)</label>
-          <input id="despique-salida" name="salida_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 16.250" required>
+          <label for="despique-limpio-kg">Kg limpio (opcional)</label>
+          <input id="despique-limpio-kg" name="limpio_kg" type="number" step="0.001" min="0" value="0" placeholder="Ej. 4.000">
         </div>
       </div>
 
       <div class="grid-2">
         <div class="field">
-          <label>Merma calculada (entrada − salida)</label>
+          <label for="despique-cocido">Destino cocido (opcional)</label>
+          <select id="despique-cocido" name="producto_cocido_id">
+            {% for prod in cocidos %}
+            <option value="{{ prod['id'] }}" data-tipo-id="{{ prod['tipo_id'] }}">
+              {{ prod['tipo'] }} — {{ prod['talla'] }} Cocido ({{ prod['existencia_g'] | kg }} kg)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="despique-cocido-kg">Kg cocido (opcional)</label>
+          <input id="despique-cocido-kg" name="cocido_kg" type="number" step="0.001" min="0" value="0" placeholder="Ej. 2.500">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Merma: entrada − (limpio + cocido)</label>
           <div class="live-box" id="despique-merma-box">0.000 kg</div>
         </div>
         <div class="field">
-          <label>Rendimiento (salida ÷ entrada × 100)</label>
+          <label>Rendimiento: (limpio + cocido) ÷ entrada</label>
           <div class="live-box" id="despique-rend-box">0.00 %</div>
         </div>
       </div>
@@ -111,9 +128,10 @@
         <tr>
           <th>Fecha</th>
           <th>Usuario</th>
-          <th>Tipo / Tallas</th>
+          <th>Tipo / Origen</th>
           <th class="num">Entrada (kg)</th>
-          <th class="num">Salida (kg)</th>
+          <th class="num">Limpio (kg)</th>
+          <th class="num">Cocido (kg)</th>
           <th class="num">Merma (kg)</th>
           <th class="num">Rendimiento</th>
           <th>Nota</th>
@@ -124,16 +142,17 @@
         <tr>
           <td>{{ h['creado_en'] }}</td>
           <td>{{ h['usuario'] }}</td>
-          <td><strong>{{ h['tipo'] }}</strong> · {{ h['talla_crudo'] }} crudo &rarr; {{ h['talla_limpio'] }} limpio</td>
+          <td><strong>{{ h['tipo'] }}</strong> · {{ h['talla_crudo'] }} crudo</td>
           <td class="num">{{ h['entrada_g'] | kg }}</td>
-          <td class="num">{{ h['salida_g'] | kg }}</td>
+          <td class="num">{{ h['limpio_g'] | kg }}{% if h['talla_limpio'] %} ({{ h['talla_limpio'] }}){% endif %}</td>
+          <td class="num">{{ h['cocido_g'] | kg }}{% if h['talla_cocido'] %} ({{ h['talla_cocido'] }}){% endif %}</td>
           <td class="num">{{ h['merma_g'] | kg }}</td>
           <td class="num"><strong>{{ h['rendimiento_pct'] }} %</strong></td>
           <td>{{ h['nota'] }}</td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="empty-cell">Aún no hay despiques registrados.</td>
+          <td colspan="9" class="empty-cell">Aún no hay despiques registrados.</td>
         </tr>
         {% endfor %}
       </tbody>

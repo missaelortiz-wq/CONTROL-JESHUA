@@ -8,7 +8,7 @@ from app.services import (
     crear_talla,
     crear_tipo,
     editar_precio_producto,
-    editar_tara_presentacion,
+    editar_presentacion,
     renombrar_tipo,
 )
 
@@ -64,7 +64,12 @@ def nueva_talla():
 @role_required("administrador")
 def nueva_presentacion():
     try:
-        crear_presentacion(request.form.get("nombre", ""), request.form.get("tara_kg", "0"))
+        crear_presentacion(
+            request.form.get("nombre", ""),
+            request.form.get("tara_kg", "0"),
+            request.form.get("peso_min_kg", "0"),
+            request.form.get("peso_max_kg", "0"),
+        )
         flash("Presentación creada correctamente.", "exito")
     except ReglaNegocioError as err:
         flash(str(err), "error")
@@ -75,8 +80,13 @@ def nueva_presentacion():
 @role_required("administrador")
 def actualizar_tara(presentacion_id: int):
     try:
-        editar_tara_presentacion(presentacion_id, request.form.get("tara_kg", "0"))
-        flash("Tara actualizada correctamente.", "exito")
+        editar_presentacion(
+            presentacion_id,
+            request.form.get("tara_kg", "0"),
+            request.form.get("peso_min_kg"),
+            request.form.get("peso_max_kg"),
+        )
+        flash("Presentación actualizada correctamente.", "exito")
     except ReglaNegocioError as err:
         flash(str(err), "error")
     return redirect(url_for("catalogo.index"))

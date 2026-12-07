@@ -13,7 +13,15 @@ def test_semilla_inicial(app):
             "operador1": "operador",
             "operador2": "operador",
         }
-        assert db.execute("SELECT COUNT(*) FROM tipos").fetchone()[0] == 5
+        tipos = [r["nombre"] for r in db.execute("SELECT nombre FROM tipos ORDER BY id").fetchall()]
+        assert tipos == [
+            "Camarón de laguna con cabeza",
+            "Camarón chico de laguna con cabeza",
+            "Camarón de mar sin cabeza",
+            "Camarón de mar con cabeza",
+            "Camarón grande de mar con cabeza",
+            "Camarón piojo sin cabeza",
+        ]
         tallas = [r["nombre"] for r in db.execute("SELECT nombre FROM tallas ORDER BY orden").fetchall()]
         assert tallas == ["Chico", "Mediano", "Grande"]
         pres = {r["nombre"]: r["tara_g"] for r in db.execute("SELECT nombre, tara_g FROM presentaciones").fetchall()}
@@ -75,10 +83,10 @@ def test_panel_tarjetas_existencias_y_filtros(client):
     assert "Fiado pendiente" in html
     assert "Ventas de hoy por tipo" in html
 
-    filtrado = client.get("/?buscar=Blanco&estado=crudo")
+    filtrado = client.get("/?buscar=laguna&estado=crudo")
     assert filtrado.status_code == 200
     fhtml = filtrado.data.decode("utf-8")
-    assert "Blanco" in fhtml
+    assert "Camarón de laguna con cabeza" in fhtml
 
 
 def test_transaccion_inmediata_rollback(app):

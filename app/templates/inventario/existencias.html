@@ -14,6 +14,7 @@
     <select name="estado" aria-label="Filtrar por estado">
       <option value="">Todos los estados</option>
       <option value="crudo" {% if estado == 'crudo' %}selected{% endif %}>Crudo</option>
+      <option value="cocido" {% if estado == 'cocido' %}selected{% endif %}>Cocido</option>
       <option value="limpio" {% if estado == 'limpio' %}selected{% endif %}>Limpio</option>
     </select>
     <label class="check-pill">

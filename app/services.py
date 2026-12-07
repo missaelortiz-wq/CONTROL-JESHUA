@@ -17,11 +17,27 @@ class ReglaNegocioError(ValueError):
     pass
 
 
-def kg_a_gramos(kg_str: str | float | Decimal) -> int:
+def kg_a_gramos(kg_str: str | float | Decimal, permitir_cero: bool = False) -> int:
+    texto = str(kg_str).strip().replace(",", "")
+    if not texto:
+        if permitir_cero:
+            return 0
+        raise ReglaNegocioError("Captura un peso válido en kilogramos.")
     try:
-        val = Decimal(str(kg_str).strip().replace(",", ""))
+        val = Decimal(texto)
     except (InvalidOperation, ValueError) as exc:
         raise ReglaNegocioError("Captura un peso válido en kilogramos.") from exc
+    if not val.is_finite():
+        raise ReglaNegocioError("Captura un peso válido en kilogramos.")
+    exp = val.as_tuple().exponent
+    if isinstance(exp, int) and exp < -3:
+        raise ReglaNegocioError("El peso solo puede tener como máximo 3 decimales.")
+    if permitir_cero:
+        if val < 0:
+            raise ReglaNegocioError("El peso no puede ser negativo.")
+    else:
+        if val <= 0:
+            raise ReglaNegocioError("El peso debe ser mayor a cero.")
     return int((val * MIL).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -146,32 +162,73 @@ def crear_talla(nombre: str, orden_str: str = "0") -> int:
         raise ReglaNegocioError(f"Ya existe la talla '{limpio}'.") from exc
 
 
-def crear_presentacion(nombre: str, tara_kg_str: str) -> int:
+def verificar_peso_normal_presentacion(presentacion, neto_g: int) -> str | None:
+    pmin = presentacion["peso_min_g"]
+    pmax = presentacion["peso_max_g"]
+    if pmax <= 0 and pmin <= 0:
+        return None
+    if neto_g < pmin or (pmax > 0 and neto_g > pmax):
+        nombre = presentacion["nombre"].lower()
+        if pmin == pmax:
+            rango = f"{formatear_kg(pmin)} kg"
+        else:
+            rango = f"{formatear_kg(pmin)} a {formatear_kg(pmax)} kg"
+        return f"Peso fuera de lo normal para un(a) {nombre} (normal: {rango}; capturado: {formatear_kg(neto_g)} kg)."
+    return None
+
+
+def crear_presentacion(
+    nombre: str,
+    tara_kg_str: str,
+    peso_min_kg_str: str = "0",
+    peso_max_kg_str: str = "0",
+) -> int:
     limpio = nombre.strip()
     if not limpio:
         raise ReglaNegocioError("El nombre de la presentación es obligatorio.")
-    tara_g = kg_a_gramos(tara_kg_str)
-    if tara_g < 0:
-        raise ReglaNegocioError("La tara no puede ser negativa.")
+    tara_g = kg_a_gramos(tara_kg_str, permitir_cero=True)
+    peso_min_g = kg_a_gramos(peso_min_kg_str or "0", permitir_cero=True)
+    peso_max_g = kg_a_gramos(peso_max_kg_str or "0", permitir_cero=True)
+    if peso_max_g > 0 and peso_min_g > peso_max_g:
+        raise ReglaNegocioError("El peso normal mínimo no puede ser mayor al máximo.")
     try:
         with transaccion_inmediata():
-            return repo.crear_presentacion(limpio, tara_g)
+            return repo.crear_presentacion(limpio, tara_g, peso_min_g, peso_max_g)
     except sqlite3.IntegrityError as exc:
         raise ReglaNegocioError(f"Ya existe la presentación '{limpio}'.") from exc
 
 
-def editar_tara_presentacion(presentacion_id: int, tara_kg_str: str) -> None:
-    tara_g = kg_a_gramos(tara_kg_str)
-    if tara_g < 0:
-        raise ReglaNegocioError("La tara no puede ser negativa.")
+def editar_presentacion(
+    presentacion_id: int,
+    tara_kg_str: str,
+    peso_min_kg_str: str | None = None,
+    peso_max_kg_str: str | None = None,
+) -> None:
+    tara_g = kg_a_gramos(tara_kg_str, permitir_cero=True)
+    peso_min_g = (
+        kg_a_gramos(peso_min_kg_str or "0", permitir_cero=True)
+        if peso_min_kg_str is not None
+        else None
+    )
+    peso_max_g = (
+        kg_a_gramos(peso_max_kg_str or "0", permitir_cero=True)
+        if peso_max_kg_str is not None
+        else None
+    )
+    if peso_min_g is not None and peso_max_g is not None and peso_max_g > 0 and peso_min_g > peso_max_g:
+        raise ReglaNegocioError("El peso normal mínimo no puede ser mayor al máximo.")
     with transaccion_inmediata():
-        if repo.actualizar_tara_presentacion(presentacion_id, tara_g) == 0:
+        if repo.actualizar_presentacion(presentacion_id, tara_g, peso_min_g, peso_max_g) == 0:
             raise ReglaNegocioError("Presentación no encontrada.")
 
 
+def editar_tara_presentacion(presentacion_id: int, tara_kg_str: str) -> None:
+    editar_presentacion(presentacion_id, tara_kg_str)
+
+
 def crear_producto(tipo_id: int, talla_id: int, estado: str, precio_kg_str: str) -> int:
-    if estado not in ("crudo", "limpio"):
-        raise ReglaNegocioError("El estado del producto debe ser crudo o limpio.")
+    if estado not in ("crudo", "cocido", "limpio"):
+        raise ReglaNegocioError("El estado del producto debe ser crudo, cocido o limpio.")
     precio_kg_c = pesos_a_centavos(precio_kg_str)
     if precio_kg_c < 0:
         raise ReglaNegocioError("El precio por kilogramo no puede ser negativo.")
@@ -197,7 +254,7 @@ def registrar_entrada_mercancia(
     bruto_kg_str: str,
     usuario_id: int,
     nota: str = "",
-) -> int:
+) -> dict:
     producto = repo.obtener_producto(producto_id)
     if not producto:
         raise ReglaNegocioError("Selecciona un producto válido.")
@@ -211,6 +268,7 @@ def registrar_entrada_mercancia(
     bruto_g = kg_a_gramos(bruto_kg_str)
     tara_g = presentacion["tara_g"]
     neto_g = calcular_peso_neto(bruto_g, tara_g)
+    aviso = verificar_peso_normal_presentacion(presentacion, neto_g)
 
     detalle_nota = nota.strip()
     prefijo = f"{presentacion['nombre']} (bruto {formatear_kg(bruto_g)} kg - tara {formatear_kg(tara_g)} kg)"
@@ -224,7 +282,7 @@ def registrar_entrada_mercancia(
             usuario_id=usuario_id,
             nota=nota_final,
         )
-    return neto_g
+    return {"neto_g": neto_g, "aviso": aviso}
 
 
 def respaldar_base_datos(ruta_origen: str, carpeta_destino: str | None = None) -> str:
@@ -259,14 +317,21 @@ def calcular_rendimiento_pct(entrada_g: int, salida_g: int) -> Decimal:
 
 def registrar_despique(
     producto_crudo_id: int,
-    producto_limpio_id: int,
     entrada_kg_str: str,
-    salida_kg_str: str,
     usuario_id: int,
+    producto_limpio_id: int | None = None,
+    limpio_kg_str: str = "0",
+    producto_cocido_id: int | None = None,
+    cocido_kg_str: str = "0",
     nota: str = "",
 ) -> dict:
     entrada_g = kg_a_gramos(entrada_kg_str)
-    salida_g = kg_a_gramos(salida_kg_str)
+    limpio_g = kg_a_gramos(limpio_kg_str or "0", permitir_cero=True)
+    cocido_g = kg_a_gramos(cocido_kg_str or "0", permitir_cero=True)
+
+    salida_g = limpio_g + cocido_g
+    if salida_g <= 0:
+        raise ReglaNegocioError("Captura al menos un peso de salida (limpio o cocido) mayor a cero.")
     rendimiento_pct = calcular_rendimiento_pct(entrada_g, salida_g)
     merma_g = entrada_g - salida_g
 
@@ -275,14 +340,31 @@ def registrar_despique(
         if not crudo or crudo["estado"] != "crudo":
             raise ReglaNegocioError("Selecciona un producto crudo válido.")
 
-        limpio = repo.obtener_producto(producto_limpio_id)
-        if not limpio or limpio["estado"] != "limpio":
-            raise ReglaNegocioError("Selecciona un producto limpio válido.")
+        limpio_id_final: int | None = None
+        if limpio_g > 0:
+            if not producto_limpio_id:
+                raise ReglaNegocioError("Selecciona el producto limpio destino.")
+            limpio = repo.obtener_producto(producto_limpio_id)
+            if not limpio or limpio["estado"] != "limpio":
+                raise ReglaNegocioError("Selecciona un producto limpio válido.")
+            if crudo["tipo_id"] != limpio["tipo_id"]:
+                raise ReglaNegocioError(
+                    "El producto limpio debe ser del mismo tipo de camarón que el producto crudo."
+                )
+            limpio_id_final = limpio["id"]
 
-        if crudo["tipo_id"] != limpio["tipo_id"]:
-            raise ReglaNegocioError(
-                "El producto limpio debe ser del mismo tipo de camarón que el producto crudo."
-            )
+        cocido_id_final: int | None = None
+        if cocido_g > 0:
+            if not producto_cocido_id:
+                raise ReglaNegocioError("Selecciona el producto cocido destino.")
+            cocido = repo.obtener_producto(producto_cocido_id)
+            if not cocido or cocido["estado"] != "cocido":
+                raise ReglaNegocioError("Selecciona un producto cocido válido.")
+            if crudo["tipo_id"] != cocido["tipo_id"]:
+                raise ReglaNegocioError(
+                    "El producto cocido debe ser del mismo tipo de camarón que el producto crudo."
+                )
+            cocido_id_final = cocido["id"]
 
         existencia_crudo_g = repo.obtener_existencia_producto(producto_crudo_id)
         if entrada_g > existencia_crudo_g:
@@ -292,8 +374,11 @@ def registrar_despique(
 
         despique_id = repo.insertar_despique(
             producto_crudo_id=producto_crudo_id,
-            producto_limpio_id=producto_limpio_id,
+            producto_limpio_id=limpio_id_final,
+            producto_cocido_id=cocido_id_final,
             entrada_g=entrada_g,
+            limpio_g=limpio_g,
+            cocido_g=cocido_g,
             salida_g=salida_g,
             merma_g=merma_g,
             nota=nota.strip(),
@@ -307,18 +392,30 @@ def registrar_despique(
             nota=f"Despique #{despique_id} (entrada crudo)",
             usuario_id=usuario_id,
         )
-        repo.insertar_movimiento(
-            producto_id=producto_limpio_id,
-            tipo_mov="despique_entrada",
-            delta_g=salida_g,
-            referencia_id=despique_id,
-            nota=f"Despique #{despique_id} (rendimiento {rendimiento_pct}%)",
-            usuario_id=usuario_id,
-        )
+        if limpio_id_final and limpio_g > 0:
+            repo.insertar_movimiento(
+                producto_id=limpio_id_final,
+                tipo_mov="despique_entrada",
+                delta_g=limpio_g,
+                referencia_id=despique_id,
+                nota=f"Despique #{despique_id} (limpio · rendimiento {rendimiento_pct}%)",
+                usuario_id=usuario_id,
+            )
+        if cocido_id_final and cocido_g > 0:
+            repo.insertar_movimiento(
+                producto_id=cocido_id_final,
+                tipo_mov="despique_entrada",
+                delta_g=cocido_g,
+                referencia_id=despique_id,
+                nota=f"Despique #{despique_id} (cocido · rendimiento {rendimiento_pct}%)",
+                usuario_id=usuario_id,
+            )
 
     return {
         "despique_id": despique_id,
         "entrada_g": entrada_g,
+        "limpio_g": limpio_g,
+        "cocido_g": cocido_g,
         "salida_g": salida_g,
         "merma_g": merma_g,
         "rendimiento_pct": rendimiento_pct,
@@ -328,6 +425,7 @@ def registrar_despique(
 def obtener_datos_despique() -> dict:
     crudos = repo.listar_productos_con_existencia(estado="crudo")
     limpios = repo.listar_productos_con_existencia(estado="limpio")
+    cocidos = repo.listar_productos_con_existencia(estado="cocido")
 
     historial = []
     for row in repo.listar_despiques():
@@ -349,6 +447,7 @@ def obtener_datos_despique() -> dict:
     return {
         "crudos": crudos,
         "limpios": limpios,
+        "cocidos": cocidos,
         "historial": historial,
         "promedios": promedios,
     }
@@ -370,7 +469,10 @@ def registrar_venta(
     nuevo_cliente_nombre: str,
     usuario_id: int,
     nuevo_cliente_tel: str = "",
-) -> int:
+    nuevo_cliente_rfc: str = "",
+    factura_nombre: str = "",
+    factura_rfc: str = "",
+) -> dict:
     if tipo_pago not in ("contado", "fiado"):
         raise ReglaNegocioError("Selecciona un tipo de pago válido (contado o fiado).")
     if not lineas:
@@ -381,7 +483,11 @@ def registrar_venta(
         nombre_nuevo = nuevo_cliente_nombre.strip()
         if nombre_nuevo:
             try:
-                cliente_final_id = repo.crear_cliente(nombre_nuevo, nuevo_cliente_tel.strip())
+                cliente_final_id = repo.crear_cliente(
+                    nombre_nuevo,
+                    nuevo_cliente_tel.strip(),
+                    nuevo_cliente_rfc.strip().upper(),
+                )
             except sqlite3.IntegrityError as exc:
                 raise ReglaNegocioError(f"Ya existe un cliente llamado '{nombre_nuevo}'.") from exc
         elif cliente_id:
@@ -395,6 +501,7 @@ def registrar_venta(
 
         detalles_preparados: list[dict] = []
         requerido_por_producto: dict[int, tuple[str, int]] = {}
+        avisos: list[str] = []
         total_c = 0
 
         for linea in lineas:
@@ -417,8 +524,11 @@ def registrar_venta(
 
             bruto_g = kg_a_gramos(linea.get("bruto_kg", ""))
             tara_raw = linea.get("tara_kg")
-            tara_g = pres["tara_g"] if tara_raw in (None, "") else kg_a_gramos(tara_raw)
+            tara_g = pres["tara_g"] if tara_raw in (None, "") else kg_a_gramos(tara_raw, permitir_cero=True)
             neto_g = calcular_peso_neto(bruto_g, tara_g)
+            aviso = verificar_peso_normal_presentacion(pres, neto_g)
+            if aviso:
+                avisos.append(aviso)
             importe_c = calcular_importe_centavos(neto_g, prod["precio_kg_c"])
 
             prev_nombre, prev_g = requerido_por_producto.get(producto_id, (nombre_prod, 0))
@@ -451,6 +561,8 @@ def registrar_venta(
             cliente_id=cliente_final_id,
             total_c=total_c,
             usuario_id=usuario_id,
+            factura_nombre=factura_nombre.strip(),
+            factura_rfc=factura_rfc.strip().upper(),
         )
 
         for d in detalles_preparados:
@@ -473,7 +585,13 @@ def registrar_venta(
                 usuario_id=usuario_id,
             )
 
-    return venta_id
+    return {"venta_id": venta_id, "avisos": avisos}
+
+
+def actualizar_datos_factura(venta_id: int, nombre: str, rfc: str) -> None:
+    with transaccion_inmediata():
+        if repo.actualizar_datos_factura(venta_id, nombre.strip(), rfc.strip().upper()) == 0:
+            raise ReglaNegocioError("Venta no encontrada.")
 
 
 def obtener_corte_dia(fecha_str: str = "") -> dict:
@@ -587,7 +705,7 @@ def registrar_ajuste_inventario(
     nota_limpia = nota.strip()
     if not nota_limpia:
         raise ReglaNegocioError("La nota o motivo del ajuste es obligatoria.")
-    conteo_g = kg_a_gramos(conteo_kg_str)
+    conteo_g = kg_a_gramos(conteo_kg_str, permitir_cero=True)
     if conteo_g < 0:
         raise ReglaNegocioError("El conteo físico no puede ser negativo.")
 

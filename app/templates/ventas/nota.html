@@ -7,7 +7,8 @@
   </div>
   <div class="inline-form compact">
     <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir nota</button>
-    <a href="{{ url_for('ventas.nueva') }}" class="btn btn-secondary">Nueva venta</a>
+    <a href="{{ url_for('ventas.factura', venta_id=venta['id']) }}" class="btn btn-secondary">Ver factura</a>
+    <a href="{{ url_for('ventas.nueva') }}" class="btn btn-light">Nueva venta</a>
     <a href="{{ url_for('ventas.historial') }}" class="btn btn-light">Historial</a>
   </div>
 </div>

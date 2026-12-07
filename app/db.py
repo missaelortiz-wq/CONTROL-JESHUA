@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS presentaciones (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL UNIQUE,
     tara_g INTEGER NOT NULL CHECK (tara_g >= 0),
+    peso_min_g INTEGER NOT NULL DEFAULT 0 CHECK (peso_min_g >= 0),
+    peso_max_g INTEGER NOT NULL DEFAULT 0 CHECK (peso_max_g >= 0),
     activo INTEGER NOT NULL DEFAULT 1
 );
 
@@ -40,7 +42,7 @@ CREATE TABLE IF NOT EXISTS productos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     tipo_id INTEGER NOT NULL REFERENCES tipos(id),
     talla_id INTEGER NOT NULL REFERENCES tallas(id),
-    estado TEXT NOT NULL CHECK (estado IN ('crudo', 'limpio')),
+    estado TEXT NOT NULL CHECK (estado IN ('crudo', 'cocido', 'limpio')),
     precio_kg_c INTEGER NOT NULL CHECK (precio_kg_c >= 0),
     stock_minimo_g INTEGER NOT NULL DEFAULT 5000 CHECK (stock_minimo_g >= 0),
     activo INTEGER NOT NULL DEFAULT 1,
@@ -61,8 +63,11 @@ CREATE TABLE IF NOT EXISTS movimientos (
 CREATE TABLE IF NOT EXISTS despiques (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     producto_crudo_id INTEGER NOT NULL REFERENCES productos(id),
-    producto_limpio_id INTEGER NOT NULL REFERENCES productos(id),
+    producto_limpio_id INTEGER REFERENCES productos(id),
+    producto_cocido_id INTEGER REFERENCES productos(id),
     entrada_g INTEGER NOT NULL CHECK (entrada_g > 0),
+    limpio_g INTEGER NOT NULL DEFAULT 0 CHECK (limpio_g >= 0),
+    cocido_g INTEGER NOT NULL DEFAULT 0 CHECK (cocido_g >= 0),
     salida_g INTEGER NOT NULL CHECK (salida_g > 0),
     merma_g INTEGER NOT NULL CHECK (merma_g >= 0),
     nota TEXT NOT NULL DEFAULT '',
@@ -74,6 +79,7 @@ CREATE TABLE IF NOT EXISTS clientes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL UNIQUE,
     telefono TEXT NOT NULL DEFAULT '',
+    rfc TEXT NOT NULL DEFAULT '',
     notas TEXT NOT NULL DEFAULT '',
     activo INTEGER NOT NULL DEFAULT 1,
     creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -84,6 +90,8 @@ CREATE TABLE IF NOT EXISTS ventas (
     folio TEXT NOT NULL UNIQUE,
     tipo_pago TEXT NOT NULL CHECK (tipo_pago IN ('contado', 'fiado')),
     cliente_id INTEGER REFERENCES clientes(id),
+    factura_nombre TEXT NOT NULL DEFAULT '',
+    factura_rfc TEXT NOT NULL DEFAULT '',
     total_c INTEGER NOT NULL CHECK (total_c >= 0),
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
     creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -169,7 +177,14 @@ def seed_db(conn: sqlite3.Connection | None = None) -> None:
             (username, nombre, generate_password_hash(pwd), rol),
         )
 
-    tipos = ["Blanco", "Café", "Azul", "Cristal", "Rojo"]
+    tipos = [
+        "Camarón de laguna con cabeza",
+        "Camarón chico de laguna con cabeza",
+        "Camarón de mar sin cabeza",
+        "Camarón de mar con cabeza",
+        "Camarón grande de mar con cabeza",
+        "Camarón piojo sin cabeza",
+    ]
     for nombre in tipos:
         db.execute("INSERT OR IGNORE INTO tipos (nombre) VALUES (?)", (nombre,))
 
@@ -180,33 +195,38 @@ def seed_db(conn: sqlite3.Connection | None = None) -> None:
             (nombre, orden),
         )
 
-    presentaciones = [("Caja", 1200), ("Costal", 500), ("Sin envase", 0)]
-    for nombre, tara_g in presentaciones:
+    presentaciones = [
+        ("Caja", 1200, 20000, 20000),
+        ("Costal", 500, 45000, 50000),
+        ("Sin envase", 0, 0, 0),
+    ]
+    for nombre, tara_g, peso_min_g, peso_max_g in presentaciones:
         db.execute(
-            "INSERT OR IGNORE INTO presentaciones (nombre, tara_g) VALUES (?, ?)",
-            (nombre, tara_g),
+            """
+            INSERT OR IGNORE INTO presentaciones (nombre, tara_g, peso_min_g, peso_max_g)
+            VALUES (?, ?, ?, ?)
+            """,
+            (nombre, tara_g, peso_min_g, peso_max_g),
         )
 
-    # Productos iniciales para todas las combinaciones si aún no hay productos
     count_prod = db.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
     if count_prod == 0:
         precios_crudo = {"Chico": 9550, "Mediano": 12000, "Grande": 15000}
+        precios_cocido = {"Chico": 13500, "Mediano": 16500, "Grande": 20500}
         precios_limpio = {"Chico": 15500, "Mediano": 19000, "Grande": 24000}
         tipo_rows = db.execute("SELECT id FROM tipos ORDER BY id").fetchall()
         talla_rows = db.execute("SELECT id, nombre FROM tallas ORDER BY orden").fetchall()
         for t in tipo_rows:
             for ta in talla_rows:
-                db.execute(
-                    """
-                    INSERT OR IGNORE INTO productos (tipo_id, talla_id, estado, precio_kg_c, stock_minimo_g)
-                    VALUES (?, ?, 'crudo', ?, 5000)
-                    """,
-                    (t["id"], ta["id"], precios_crudo[ta["nombre"]]),
-                )
-                db.execute(
-                    """
-                    INSERT OR IGNORE INTO productos (tipo_id, talla_id, estado, precio_kg_c, stock_minimo_g)
-                    VALUES (?, ?, 'limpio', ?, 5000)
-                    """,
-                    (t["id"], ta["id"], precios_limpio[ta["nombre"]]),
-                )
+                for estado, precios in (
+                    ("crudo", precios_crudo),
+                    ("cocido", precios_cocido),
+                    ("limpio", precios_limpio),
+                ):
+                    db.execute(
+                        """
+                        INSERT OR IGNORE INTO productos (tipo_id, talla_id, estado, precio_kg_c, stock_minimo_g)
+                        VALUES (?, ?, ?, ?, 5000)
+                        """,
+                        (t["id"], ta["id"], estado, precios[ta["nombre"]]),
+                    )

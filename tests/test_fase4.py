@@ -22,7 +22,7 @@ def test_venta_contado_existencia_rechazos_y_precio_historico(app, client):
             SELECT p.id FROM productos p
             JOIN tipos t ON t.id = p.tipo_id
             JOIN tallas ta ON ta.id = p.talla_id
-            WHERE t.nombre = 'Blanco' AND ta.nombre = 'Mediano' AND p.estado = 'crudo'
+            WHERE t.nombre = 'Camarón de laguna con cabeza' AND ta.nombre = 'Mediano' AND p.estado = 'crudo'
             """
         ).fetchone()["id"]
         prod_95 = db.execute(
@@ -30,7 +30,7 @@ def test_venta_contado_existencia_rechazos_y_precio_historico(app, client):
             SELECT p.id FROM productos p
             JOIN tipos t ON t.id = p.tipo_id
             JOIN tallas ta ON ta.id = p.talla_id
-            WHERE t.nombre = 'Blanco' AND ta.nombre = 'Chico' AND p.estado = 'crudo'
+            WHERE t.nombre = 'Camarón de laguna con cabeza' AND ta.nombre = 'Chico' AND p.estado = 'crudo'
             """
         ).fetchone()["id"]
         caja_id = db.execute("SELECT id FROM presentaciones WHERE nombre = 'Caja'").fetchone()["id"]

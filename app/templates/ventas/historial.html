@@ -47,7 +47,10 @@
           <td class="num">{{ v['neto_total_g'] | kg }} kg</td>
           <td class="num"><strong>{{ v['total_c'] | pesos }}</strong></td>
           <td>{{ v['usuario'] }}</td>
-          <td><a href="{{ url_for('ventas.nota', venta_id=v['id']) }}" class="btn btn-secondary btn-sm">Ver nota</a></td>
+          <td class="inline-form compact">
+            <a href="{{ url_for('ventas.nota', venta_id=v['id']) }}" class="btn btn-secondary btn-sm">Nota</a>
+            <a href="{{ url_for('ventas.factura', venta_id=v['id']) }}" class="btn btn-light btn-sm">Factura</a>
+          </td>
         </tr>
         {% else %}
         <tr>

@@ -77,12 +77,14 @@
 
 <section class="card section-gap">
   <div class="card-head">
-    <h2>Presentaciones y taras (kg)</h2>
+    <h2>Presentaciones, taras y peso normal (kg)</h2>
   </div>
   <form method="post" action="{{ url_for('catalogo.nueva_presentacion') }}" class="inline-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="text" name="nombre" placeholder="Nombre (ej. Tina)" required>
-    <input type="number" name="tara_kg" step="0.001" min="0" placeholder="Tara en kg (ej. 1.500)" required>
+    <input type="number" name="tara_kg" step="0.001" min="0" placeholder="Tara kg (ej. 1.500)" required>
+    <input type="number" name="peso_min_kg" step="0.001" min="0" placeholder="Normal mín kg (ej. 20)">
+    <input type="number" name="peso_max_kg" step="0.001" min="0" placeholder="Normal máx kg (ej. 25)">
     <button type="submit" class="btn btn-primary">Crear presentación</button>
   </form>
   <div class="table-wrap">
@@ -90,8 +92,9 @@
       <thead>
         <tr>
           <th>Presentación</th>
-          <th class="num">Tara actual (kg)</th>
-          <th>Editar tara (kg)</th>
+          <th class="num">Tara (kg)</th>
+          <th class="num">Peso normal (kg)</th>
+          <th>Editar tara y peso normal (kg)</th>
         </tr>
       </thead>
       <tbody>
@@ -99,11 +102,24 @@
         <tr>
           <td><strong>{{ pres['nombre'] }}</strong></td>
           <td class="num">{{ pres['tara_g'] | kg }} kg</td>
+          <td class="num">
+            {% if pres['peso_max_g'] > 0 %}
+              {% if pres['peso_min_g'] == pres['peso_max_g'] %}
+                {{ pres['peso_min_g'] | kg }} kg
+              {% else %}
+                {{ pres['peso_min_g'] | kg }} – {{ pres['peso_max_g'] | kg }} kg
+              {% endif %}
+            {% else %}
+              Sin rango
+            {% endif %}
+          </td>
           <td>
             <form method="post" action="{{ url_for('catalogo.actualizar_tara', presentacion_id=pres['id']) }}" class="inline-form compact">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="number" name="tara_kg" step="0.001" min="0" value="{{ '%.3f' % (pres['tara_g'] / 1000) }}" aria-label="Tara en kg para {{ pres['nombre'] }}" required>
-              <button type="submit" class="btn btn-secondary btn-sm">Actualizar tara</button>
+              <input type="number" name="tara_kg" step="0.001" min="0" value="{{ '%.3f' % (pres['tara_g'] / 1000) }}" class="input-sm" aria-label="Tara en kg para {{ pres['nombre'] }}" title="Tara kg" required>
+              <input type="number" name="peso_min_kg" step="0.001" min="0" value="{{ '%.3f' % (pres['peso_min_g'] / 1000) }}" class="input-sm" aria-label="Peso normal mínimo para {{ pres['nombre'] }}" title="Normal mín kg">
+              <input type="number" name="peso_max_kg" step="0.001" min="0" value="{{ '%.3f' % (pres['peso_max_g'] / 1000) }}" class="input-sm" aria-label="Peso normal máximo para {{ pres['nombre'] }}" title="Normal máx kg">
+              <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
             </form>
           </td>
         </tr>
@@ -131,6 +147,7 @@
     </select>
     <select name="estado" aria-label="Estado" required>
       <option value="crudo">Crudo</option>
+      <option value="cocido">Cocido</option>
       <option value="limpio">Limpio</option>
     </select>
     <input type="number" name="precio_kg" step="0.01" min="0" placeholder="Precio $/kg" required>

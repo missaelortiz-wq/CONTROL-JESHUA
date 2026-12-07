@@ -20,14 +20,16 @@ def entradas():
             presentacion_id = int(request.form.get("presentacion_id", 0))
             bruto_kg = request.form.get("bruto_kg", "")
             nota = request.form.get("nota", "")
-            neto_g = registrar_entrada_mercancia(
+            res = registrar_entrada_mercancia(
                 producto_id=producto_id,
                 presentacion_id=presentacion_id,
                 bruto_kg_str=bruto_kg,
                 usuario_id=g.usuario["id"],
                 nota=nota,
             )
-            flash(f"Entrada registrada por {formatear_kg(neto_g)} kg netos.", "exito")
+            flash(f"Entrada registrada por {formatear_kg(res['neto_g'])} kg netos.", "exito")
+            if res["aviso"]:
+                flash(res["aviso"], "aviso")
             return redirect(url_for("inventario.entradas"))
         except (ValueError, ReglaNegocioError) as err:
             flash(str(err), "error")
