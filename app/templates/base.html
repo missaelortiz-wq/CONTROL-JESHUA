@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Control Jeshua{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tema.css') }}">
+  <script>try{var t=localStorage.getItem("cj-tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body class="{% if not g.usuario %}body-auth{% endif %}">
   {% if g.usuario %}
@@ -14,26 +16,20 @@
         <button type="button" class="btn-menu" id="btn-menu" aria-label="Abrir menú">&#9776;</button>
         <div class="brand-lockup">
           <span class="brand-mark" aria-hidden="true">CJ</span>
-          <div>
-            <div class="brand-title">Control Jeshua</div>
-            <div class="brand-sub">Despicadero de Camarón</div>
-          </div>
+          <div class="brand-title">Control Jeshua</div>
         </div>
-      </div>
-      <div class="topbar-user">
-        <div class="user-badge">
-          <span class="user-name">{{ g.usuario['nombre'] }}</span>
-          <span class="role-pill role-{{ g.usuario['rol'] }}">{{ g.usuario['rol']|capitalize }}</span>
-        </div>
-        <form method="post" action="{{ url_for('auth.logout') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-outline btn-sm">Salir</button>
-        </form>
       </div>
     </header>
 
     <div class="app-body">
       <aside class="sidebar no-print" id="sidebar">
+        <div class="sidebar-brand">
+          <span class="brand-mark" aria-hidden="true">CJ</span>
+          <div>
+            <div class="brand-title">Control Jeshua</div>
+            <div class="brand-sub">Despicadero</div>
+          </div>
+        </div>
         <nav class="nav-list" aria-label="Menú principal">
           <a href="{{ url_for('panel.inicio') }}" class="nav-link {% if request.endpoint == 'panel.inicio' %}active{% endif %}">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -130,6 +126,28 @@
         </nav>
 
         <div class="sidebar-tools">
+          <div class="user-card">
+            <div class="user-id">
+              <span class="avatar" aria-hidden="true">{{ g.usuario['nombre'][:1]|upper }}</span>
+              <div class="user-info">
+                <span class="user-name">{{ g.usuario['nombre'] }}</span>
+                <span class="role-pill role-{{ g.usuario['rol'] }}">{{ g.usuario['rol']|capitalize }}</span>
+              </div>
+            </div>
+            <div class="user-actions">
+              <button type="button" class="btn-icon" id="btn-tema" title="Modo claro / oscuro" aria-label="Cambiar tema">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+                <span>Tema</span>
+              </button>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-icon" title="Cerrar sesión" aria-label="Salir">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+                  <span>Salir</span>
+                </button>
+              </form>
+            </div>
+          </div>
           <form method="post" action="{{ url_for('panel.respaldar_bd') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-sidebar">
@@ -160,7 +178,7 @@
     </div>
   </div>
   {% else %}
-    <main class="auth-wrapper">
+    <main class="auth-shell">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           <div class="flash-stack">

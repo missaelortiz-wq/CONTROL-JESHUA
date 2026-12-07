@@ -546,3 +546,40 @@ document.addEventListener("DOMContentLoaded", () => {
     posProd.addEventListener("change", () => ctrlPos.actualizar());
   }
 });
+
+/* ---- Tema visual: modo oscuro, avisos que se van solos y números animados ---- */
+document.addEventListener("DOMContentLoaded", () => {
+  const btnTema = document.getElementById("btn-tema");
+  if (btnTema) {
+    btnTema.addEventListener("click", () => {
+      const raiz = document.documentElement;
+      const nuevo = raiz.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      raiz.setAttribute("data-theme", nuevo);
+      try { localStorage.setItem("cj-tema", nuevo); } catch (e) { /* sin almacenamiento */ }
+    });
+  }
+
+  document.querySelectorAll(".flash").forEach((aviso, i) => {
+    const cerrar = () => {
+      aviso.classList.add("saliendo");
+      setTimeout(() => aviso.remove(), 450);
+    };
+    aviso.addEventListener("click", cerrar);
+    setTimeout(cerrar, 5500 + i * 700);
+  });
+
+  const animar = (el) => {
+    el.classList.remove("pop");
+    void el.offsetWidth;
+    el.classList.add("pop");
+  };
+  const observador = new MutationObserver((cambios) => {
+    cambios.forEach((c) => {
+      const el = c.target.nodeType === 1 ? c.target : c.target.parentElement;
+      if (el) animar(el);
+    });
+  });
+  document.querySelectorAll(".live-big, #pos-total").forEach((el) => {
+    observador.observe(el, { childList: true, characterData: true, subtree: true });
+  });
+});
