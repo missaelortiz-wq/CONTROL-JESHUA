@@ -433,6 +433,51 @@ body {
   text-transform: uppercase;
 }
 
+.envase-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.live-big {
+  font-size: 1.35rem;
+  min-height: 54px;
+}
+
+.peso-lista {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.peso-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #e2e8f0;
+  color: var(--navy-900);
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.peso-chip button {
+  border: none;
+  background: transparent;
+  color: var(--danger-fg);
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 0.2rem;
+}
+
 .filter-bar, .inline-form {
   display: flex;
   flex-wrap: wrap;

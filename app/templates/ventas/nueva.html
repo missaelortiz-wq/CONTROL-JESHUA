@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_captura_peso.html" import bloque_peso %}
 {% block title %}Nueva venta | Control Jeshua{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Nueva venta por peso</h1>
-    <p class="muted">Agrega líneas al carrito y confirma el cobro de contado o fiado.</p>
+    <p class="muted">Captura cajas, costales o peso directo, agrega al carrito y cobra.</p>
   </div>
 </div>
 
@@ -28,44 +29,7 @@
         </select>
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="pos-presentacion">Presentación</label>
-          <select id="pos-presentacion">
-            {% for pr in presentaciones %}
-            <option value="{{ pr['id'] }}"
-                    data-nombre="{{ pr['nombre'] }}"
-                    data-tara-g="{{ pr['tara_g'] }}"
-                    data-peso-min-g="{{ pr['peso_min_g'] }}"
-                    data-peso-max-g="{{ pr['peso_max_g'] }}">
-              {{ pr['nombre'] }} ({{ pr['tara_g'] | kg }} kg)
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="pos-tara">Tara (kg, editable)</label>
-          <input id="pos-tara" type="number" step="0.001" min="0" value="0.000">
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="pos-bruto">Peso bruto (kg)</label>
-        <input id="pos-bruto" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000">
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label>Peso neto (bruto − tara)</label>
-          <div class="live-box" id="pos-neto-box">0.000 kg</div>
-        </div>
-        <div class="field">
-          <label>Importe calculado</label>
-          <div class="live-box" id="pos-importe-box">$0.00</div>
-        </div>
-      </div>
-
-      <div class="live-warn hidden" id="pos-aviso-box" role="status"></div>
+      {{ bloque_peso("pos", presentaciones, mostrar_tara_editable=true, mostrar_importe=true) }}
 
       <button type="button" class="btn btn-secondary btn-lg btn-block" id="btn-agregar-carrito">
         Agregar a la venta
@@ -84,7 +48,7 @@
         <thead>
           <tr>
             <th>Producto</th>
-            <th class="num">Bruto</th>
+            <th>Presentación</th>
             <th class="num">Tara</th>
             <th class="num">Neto</th>
             <th class="num">Precio/kg</th>

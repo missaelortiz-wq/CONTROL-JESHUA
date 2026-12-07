@@ -1,0 +1,85 @@
+{% macro bloque_peso(prefix, presentaciones, mostrar_tara_editable=false, mostrar_importe=false) %}
+<div class="peso-widget" data-prefix="{{ prefix }}">
+  <div class="grid-2">
+    <div class="field">
+      <label for="{{ prefix }}-presentacion">Presentación</label>
+      <select id="{{ prefix }}-presentacion" name="presentacion_id" required>
+        {% for pres in presentaciones %}
+        <option value="{{ pres['id'] }}"
+                data-tara-g="{{ pres['tara_g'] }}"
+                data-peso-min-g="{{ pres['peso_min_g'] }}"
+                data-peso-max-g="{{ pres['peso_max_g'] }}"
+                data-nombre="{{ pres['nombre'] }}"
+                data-con-envase="{{ '1' if pres['nombre'] != 'Sin envase' else '0' }}">
+          {{ pres['nombre'] }} (tara {{ pres['tara_g'] | kg }} kg)
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-tara">Tara por envase (kg)</label>
+      {% if mostrar_tara_editable %}
+      <input id="{{ prefix }}-tara" type="number" step="0.001" min="0" value="0.000">
+      {% else %}
+      <input id="{{ prefix }}-tara" type="text" readonly value="0.000">
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="{{ prefix }}-envase-controles" class="envase-box">
+    <div class="grid-2">
+      <div class="field">
+        <label for="{{ prefix }}-cantidad">Cantidad de envases</label>
+        <input id="{{ prefix }}-cantidad" name="cantidad_envases" type="number" step="1" min="1" value="1">
+      </div>
+      <div class="field">
+        <label for="{{ prefix }}-modo">Forma de capturar peso</label>
+        <select id="{{ prefix }}-modo" name="modo_peso">
+          <option value="igual">Peso igual en todos</option>
+          <option value="uno_por_uno">Pesar uno por uno</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="{{ prefix }}-wrap-igual" class="field">
+      <label for="{{ prefix }}-peso-envase">Peso por envase (kg)</label>
+      <input id="{{ prefix }}-peso-envase" name="peso_envase_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 20.000">
+    </div>
+
+    <div id="{{ prefix }}-wrap-uno" class="field hidden">
+      <label for="{{ prefix }}-uno-input">Pesos por envase (kg, escribe uno o pega varios separados por coma)</label>
+      <div class="inline-form compact">
+        <input id="{{ prefix }}-uno-input" type="text" placeholder="Ej. 45, 48.5, 50">
+        <button type="button" class="btn btn-secondary btn-sm" id="{{ prefix }}-uno-agregar">Agregar</button>
+      </div>
+      <input type="hidden" id="{{ prefix }}-pesos-uno" name="pesos_uno" value="">
+      <ul class="peso-lista" id="{{ prefix }}-uno-lista"></ul>
+    </div>
+  </div>
+
+  <div id="{{ prefix }}-directo-wrap" class="field hidden">
+    <label for="{{ prefix }}-bruto">Peso (kg)</label>
+    <input id="{{ prefix }}-bruto" name="bruto_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000">
+  </div>
+
+  <label class="check-pill">
+    <input type="checkbox" id="{{ prefix }}-incluye-envase" name="incluye_envase" value="1">
+    <span>El peso incluye el envase (descontar tara)</span>
+  </label>
+
+  <div class="grid-2">
+    <div class="field">
+      <label>Resumen en vivo</label>
+      <div class="live-box live-big" id="{{ prefix }}-neto-box">0 envases · 0.000 kg</div>
+    </div>
+    {% if mostrar_importe %}
+    <div class="field">
+      <label>Importe calculado</label>
+      <div class="live-box live-big" id="{{ prefix }}-importe-box">$0.00</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="live-warn hidden" id="{{ prefix }}-aviso-box" role="status"></div>
+</div>
+{% endmacro %}

@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS movimientos (
     producto_id INTEGER NOT NULL REFERENCES productos(id),
     tipo_mov TEXT NOT NULL CHECK (tipo_mov IN ('entrada', 'despique_salida', 'despique_entrada', 'venta', 'ajuste')),
     delta_g INTEGER NOT NULL,
+    presentacion_id INTEGER REFERENCES presentaciones(id),
+    cantidad_envases INTEGER NOT NULL DEFAULT 1 CHECK (cantidad_envases >= 1),
     referencia_id INTEGER,
     nota TEXT NOT NULL DEFAULT '',
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
@@ -102,6 +104,7 @@ CREATE TABLE IF NOT EXISTS venta_detalle (
     venta_id INTEGER NOT NULL REFERENCES ventas(id) ON DELETE CASCADE,
     producto_id INTEGER NOT NULL REFERENCES productos(id),
     presentacion_id INTEGER NOT NULL REFERENCES presentaciones(id),
+    cantidad_envases INTEGER NOT NULL DEFAULT 1 CHECK (cantidad_envases >= 1),
     bruto_g INTEGER NOT NULL CHECK (bruto_g > 0),
     tara_g INTEGER NOT NULL CHECK (tara_g >= 0),
     neto_g INTEGER NOT NULL CHECK (neto_g > 0),
@@ -290,6 +293,17 @@ def migrar_bd(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE ventas ADD COLUMN factura_nombre TEXT NOT NULL DEFAULT ''")
     if "factura_rfc" not in cols_ven:
         db.execute("ALTER TABLE ventas ADD COLUMN factura_rfc TEXT NOT NULL DEFAULT ''")
+
+    # 6. Movimientos y venta_detalle: presentacion_id y cantidad_envases
+    cols_mov = _columnas_tabla(db, "movimientos")
+    if "presentacion_id" not in cols_mov:
+        db.execute("ALTER TABLE movimientos ADD COLUMN presentacion_id INTEGER REFERENCES presentaciones(id)")
+    if "cantidad_envases" not in cols_mov:
+        db.execute("ALTER TABLE movimientos ADD COLUMN cantidad_envases INTEGER NOT NULL DEFAULT 1")
+
+    cols_vd = _columnas_tabla(db, "venta_detalle")
+    if "cantidad_envases" not in cols_vd:
+        db.execute("ALTER TABLE venta_detalle ADD COLUMN cantidad_envases INTEGER NOT NULL DEFAULT 1")
 
 
 def init_db(conn: sqlite3.Connection | None = None) -> None:

@@ -61,6 +61,102 @@ def formatear_pesos(centavos: int) -> str:
     return f"${d:,.2f}"
 
 
+def formatear_envases(cantidad: int, presentacion: str) -> str:
+    if not presentacion or presentacion == "Sin envase":
+        return "Sin envase"
+    nombre = presentacion.strip().lower()
+    if cantidad == 1:
+        return f"1 {nombre}"
+    if nombre.endswith(("a", "e", "i", "o", "u")):
+        plural = f"{nombre}s"
+    else:
+        plural = f"{nombre}es"
+    return f"{cantidad} {plural}"
+
+
+def _parsear_cantidad_envases(valor) -> int:
+    try:
+        texto = str(valor).strip()
+        if not texto or "." in texto:
+            raise ValueError
+        cantidad = int(texto)
+    except (TypeError, ValueError) as exc:
+        raise ReglaNegocioError("La cantidad de envases debe ser un entero mayor a cero.") from exc
+    if cantidad <= 0:
+        raise ReglaNegocioError("La cantidad de envases debe ser mayor a cero.")
+    return cantidad
+
+
+def _parsear_lista_pesos(pesos_raw) -> list[int]:
+    if isinstance(pesos_raw, str):
+        partes = [p.strip() for p in pesos_raw.replace("\n", ",").replace(";", ",").split(",") if p.strip()]
+    elif isinstance(pesos_raw, (list, tuple)):
+        partes = [str(p).strip() for p in pesos_raw if str(p).strip()]
+    else:
+        partes = []
+    if not partes:
+        raise ReglaNegocioError("Captura al menos un peso en la lista.")
+    return [kg_a_gramos(p) for p in partes]
+
+
+def calcular_pesos_presentacion(
+    presentacion,
+    modo_peso: str = "",
+    cantidad_envases=None,
+    peso_envase_kg=None,
+    pesos_uno=None,
+    bruto_kg=None,
+    tara_kg=None,
+    incluye_envase: bool | None = None,
+) -> dict:
+    tara_unit_g = presentacion["tara_g"] if tara_kg in (None, "") else kg_a_gramos(tara_kg, permitir_cero=True)
+
+    if modo_peso == "igual":
+        cantidad = _parsear_cantidad_envases(cantidad_envases)
+        peso_unit_g = kg_a_gramos(peso_envase_kg)
+        usar_tara = bool(incluye_envase)
+        bruto_total_g = cantidad * peso_unit_g
+        tara_total_g = cantidad * tara_unit_g if usar_tara else 0
+        neto_total_g = calcular_peso_neto(bruto_total_g, tara_total_g)
+        neto_unit_g = peso_unit_g - (tara_unit_g if usar_tara else 0)
+        aviso = verificar_peso_normal_presentacion(presentacion, neto_unit_g)
+    elif modo_peso == "uno_por_uno":
+        pesos_g = _parsear_lista_pesos(pesos_uno)
+        if cantidad_envases not in (None, ""):
+            cantidad_decl = _parsear_cantidad_envases(cantidad_envases)
+            if cantidad_decl != len(pesos_g):
+                raise ReglaNegocioError("La cantidad de envases no coincide con los pesos capturados.")
+        cantidad = len(pesos_g)
+        usar_tara = bool(incluye_envase)
+        avisos = []
+        for p_g in pesos_g:
+            if usar_tara and tara_unit_g >= p_g:
+                raise ReglaNegocioError("La tara debe ser menor que el peso de cada envase.")
+            neto_i_g = p_g - (tara_unit_g if usar_tara else 0)
+            av = verificar_peso_normal_presentacion(presentacion, neto_i_g)
+            if av and av not in avisos:
+                avisos.append(av)
+        bruto_total_g = sum(pesos_g)
+        tara_total_g = cantidad * tara_unit_g if usar_tara else 0
+        neto_total_g = calcular_peso_neto(bruto_total_g, tara_total_g)
+        aviso = avisos[0] if avisos else None
+    else:
+        cantidad = 1 if cantidad_envases in (None, "") else _parsear_cantidad_envases(cantidad_envases)
+        usar_tara = bool(incluye_envase) if modo_peso == "directo" else True
+        bruto_total_g = kg_a_gramos(bruto_kg)
+        tara_total_g = cantidad * tara_unit_g if usar_tara else 0
+        neto_total_g = calcular_peso_neto(bruto_total_g, tara_total_g)
+        aviso = verificar_peso_normal_presentacion(presentacion, neto_total_g // cantidad)
+
+    return {
+        "cantidad_envases": cantidad,
+        "bruto_g": bruto_total_g,
+        "tara_g": tara_total_g,
+        "neto_g": neto_total_g,
+        "aviso": aviso,
+    }
+
+
 def autenticar_usuario(username: str, password: str):
     u = repo.obtener_usuario_por_username(username.strip())
     if not u or not check_password_hash(u["password_hash"], password):
@@ -251,9 +347,14 @@ def editar_precio_producto(producto_id: int, precio_kg_str: str) -> None:
 def registrar_entrada_mercancia(
     producto_id: int,
     presentacion_id: int,
-    bruto_kg_str: str,
-    usuario_id: int,
+    bruto_kg_str: str = "",
+    usuario_id: int = 0,
     nota: str = "",
+    modo_peso: str = "",
+    cantidad_envases=None,
+    peso_envase_kg=None,
+    pesos_uno=None,
+    incluye_envase: bool = False,
 ) -> dict:
     producto = repo.obtener_producto(producto_id)
     if not producto:
@@ -265,13 +366,23 @@ def registrar_entrada_mercancia(
     if not presentacion:
         raise ReglaNegocioError("Selecciona una presentación válida.")
 
-    bruto_g = kg_a_gramos(bruto_kg_str)
-    tara_g = presentacion["tara_g"]
-    neto_g = calcular_peso_neto(bruto_g, tara_g)
-    aviso = verificar_peso_normal_presentacion(presentacion, neto_g)
+    calculo = calcular_pesos_presentacion(
+        presentacion=presentacion,
+        modo_peso=modo_peso,
+        cantidad_envases=cantidad_envases,
+        peso_envase_kg=peso_envase_kg,
+        pesos_uno=pesos_uno,
+        bruto_kg=bruto_kg_str,
+        incluye_envase=incluye_envase,
+    )
+    neto_g = calculo["neto_g"]
+    bruto_g = calculo["bruto_g"]
+    tara_g = calculo["tara_g"]
+    cantidad = calculo["cantidad_envases"]
 
     detalle_nota = nota.strip()
-    prefijo = f"{presentacion['nombre']} (bruto {formatear_kg(bruto_g)} kg - tara {formatear_kg(tara_g)} kg)"
+    etiqueta_env = formatear_envases(cantidad, presentacion["nombre"])
+    prefijo = f"{etiqueta_env} (bruto {formatear_kg(bruto_g)} kg - tara {formatear_kg(tara_g)} kg)"
     nota_final = f"{prefijo} · {detalle_nota}" if detalle_nota else prefijo
 
     with transaccion_inmediata():
@@ -281,8 +392,14 @@ def registrar_entrada_mercancia(
             delta_g=neto_g,
             usuario_id=usuario_id,
             nota=nota_final,
+            presentacion_id=presentacion_id,
+            cantidad_envases=cantidad,
         )
-    return {"neto_g": neto_g, "aviso": aviso}
+    return {
+        "neto_g": neto_g,
+        "cantidad_envases": cantidad,
+        "aviso": calculo["aviso"],
+    }
 
 
 def respaldar_base_datos(ruta_origen: str, carpeta_destino: str | None = None) -> str:
@@ -522,13 +639,22 @@ def registrar_venta(
             if not pres:
                 raise ReglaNegocioError("Una de las presentaciones seleccionadas no existe.")
 
-            bruto_g = kg_a_gramos(linea.get("bruto_kg", ""))
-            tara_raw = linea.get("tara_kg")
-            tara_g = pres["tara_g"] if tara_raw in (None, "") else kg_a_gramos(tara_raw, permitir_cero=True)
-            neto_g = calcular_peso_neto(bruto_g, tara_g)
-            aviso = verificar_peso_normal_presentacion(pres, neto_g)
-            if aviso:
-                avisos.append(aviso)
+            calculo = calcular_pesos_presentacion(
+                presentacion=pres,
+                modo_peso=linea.get("modo_peso", ""),
+                cantidad_envases=linea.get("cantidad_envases"),
+                peso_envase_kg=linea.get("peso_envase_kg"),
+                pesos_uno=linea.get("pesos_uno"),
+                bruto_kg=linea.get("bruto_kg", ""),
+                tara_kg=linea.get("tara_kg"),
+                incluye_envase=bool(linea.get("incluye_envase", False)),
+            )
+            bruto_g = calculo["bruto_g"]
+            tara_g = calculo["tara_g"]
+            neto_g = calculo["neto_g"]
+            cantidad_envases = calculo["cantidad_envases"]
+            if calculo["aviso"]:
+                avisos.append(calculo["aviso"])
             importe_c = calcular_importe_centavos(neto_g, prod["precio_kg_c"])
 
             prev_nombre, prev_g = requerido_por_producto.get(producto_id, (nombre_prod, 0))
@@ -539,6 +665,7 @@ def registrar_venta(
                 {
                     "producto_id": producto_id,
                     "presentacion_id": presentacion_id,
+                    "cantidad_envases": cantidad_envases,
                     "bruto_g": bruto_g,
                     "tara_g": tara_g,
                     "neto_g": neto_g,
@@ -575,6 +702,7 @@ def registrar_venta(
                 neto_g=d["neto_g"],
                 precio_kg_c=d["precio_kg_c"],
                 importe_c=d["importe_c"],
+                cantidad_envases=d["cantidad_envases"],
             )
             repo.insertar_movimiento(
                 producto_id=d["producto_id"],

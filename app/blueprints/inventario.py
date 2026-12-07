@@ -20,12 +20,22 @@ def entradas():
             presentacion_id = int(request.form.get("presentacion_id", 0))
             bruto_kg = request.form.get("bruto_kg", "")
             nota = request.form.get("nota", "")
+            modo_peso = request.form.get("modo_peso", "").strip()
+            cantidad_envases = request.form.get("cantidad_envases")
+            peso_envase_kg = request.form.get("peso_envase_kg")
+            pesos_uno = request.form.get("pesos_uno")
+            incluye_envase = request.form.get("incluye_envase") in ("1", "true", "on", "si")
             res = registrar_entrada_mercancia(
                 producto_id=producto_id,
                 presentacion_id=presentacion_id,
                 bruto_kg_str=bruto_kg,
                 usuario_id=g.usuario["id"],
                 nota=nota,
+                modo_peso=modo_peso,
+                cantidad_envases=cantidad_envases,
+                peso_envase_kg=peso_envase_kg,
+                pesos_uno=pesos_uno,
+                incluye_envase=incluye_envase,
             )
             flash(f"Entrada registrada por {formatear_kg(res['neto_g'])} kg netos.", "exito")
             if res["aviso"]:

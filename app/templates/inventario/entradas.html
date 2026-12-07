@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_captura_peso.html" import bloque_peso %}
 {% block title %}Entradas de mercancía | Control Jeshua{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Entradas de mercancía</h1>
-    <p class="muted">Registra entradas de camarón crudo descontando la tara de la presentación.</p>
+    <p class="muted">Registra entradas de camarón crudo por caja, costal o peso directo.</p>
   </div>
 </div>
 
@@ -24,44 +25,12 @@
         </select>
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="entrada-presentacion">Presentación</label>
-          <select id="entrada-presentacion" name="presentacion_id" required>
-            {% for pres in presentaciones %}
-            <option value="{{ pres['id'] }}"
-                    data-tara-g="{{ pres['tara_g'] }}"
-                    data-peso-min-g="{{ pres['peso_min_g'] }}"
-                    data-peso-max-g="{{ pres['peso_max_g'] }}"
-                    data-nombre="{{ pres['nombre'] }}">
-              {{ pres['nombre'] }} (tara {{ pres['tara_g'] | kg }} kg)
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="entrada-tara">Tara automática (kg)</label>
-          <input id="entrada-tara" type="text" readonly value="0.000">
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="entrada-bruto">Peso bruto (kg)</label>
-          <input id="entrada-bruto" name="bruto_kg" type="number" step="0.001" min="0.001" placeholder="Ej. 25.000" required>
-        </div>
-        <div class="field">
-          <label>Peso neto calculado</label>
-          <div class="live-box" id="entrada-neto-box">0.00 kg</div>
-        </div>
-      </div>
+      {{ bloque_peso("entrada", presentaciones, mostrar_tara_editable=false, mostrar_importe=false) }}
 
       <div class="field">
         <label for="entrada-nota">Nota (opcional)</label>
         <input id="entrada-nota" name="nota" type="text" placeholder="Ej. Lancha mañana, proveedor local">
       </div>
-
-      <div class="live-warn hidden" id="entrada-aviso-box" role="status"></div>
 
       <button type="submit" class="btn btn-primary btn-lg" id="btn-guardar-entrada">Registrar entrada</button>
     </form>
@@ -77,6 +46,7 @@
           <tr>
             <th>Fecha</th>
             <th>Producto</th>
+            <th>Presentación</th>
             <th class="num">Neto (kg)</th>
             <th>Nota</th>
           </tr>
@@ -86,12 +56,13 @@
           <tr>
             <td>{{ item['creado_en'] }}</td>
             <td><strong>{{ item['tipo'] }}</strong> {{ item['talla'] }}</td>
+            <td>{{ item['cantidad_envases'] | envases(item['presentacion']) }}</td>
             <td class="num"><strong>{{ item['delta_g'] | kg }}</strong></td>
             <td>{{ item['nota'] }}</td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="4" class="empty-cell">Aún no hay entradas registradas.</td>
+            <td colspan="5" class="empty-cell">Aún no hay entradas registradas.</td>
           </tr>
           {% endfor %}
         </tbody>

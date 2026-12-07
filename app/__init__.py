@@ -4,7 +4,7 @@ import secrets
 import sys
 from flask import Flask, abort, request, session
 from app.db import close_db, init_db, seed_db
-from app.services import formatear_kg, formatear_pesos
+from app.services import formatear_envases, formatear_kg, formatear_pesos
 from app.blueprints.auth import bp as auth_bp, cargar_usuario_actual
 from app.blueprints.panel import bp as panel_bp
 from app.blueprints.catalogo import bp as catalogo_bp
@@ -82,6 +82,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["kg"] = formatear_kg
     app.jinja_env.filters["pesos"] = formatear_pesos
+    app.jinja_env.filters["envases"] = formatear_envases
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(panel_bp)

@@ -45,6 +45,7 @@
       <thead>
         <tr>
           <th>Producto</th>
+          <th>Presentación</th>
           <th class="num">Kg netos</th>
           <th class="num">Precio/kg</th>
           <th class="num">Importe</th>
@@ -54,6 +55,7 @@
         {% for d in detalles %}
         <tr>
           <td><strong>{{ d['tipo'] }} {{ d['talla'] }}</strong> ({{ d['estado']|capitalize }})</td>
+          <td>{{ d['cantidad_envases'] | envases(d['presentacion']) }} · {{ d['neto_g'] | kg }} kg</td>
           <td class="num"><strong>{{ d['neto_g'] | kg }}</strong></td>
           <td class="num">{{ d['precio_kg_c'] | pesos }}</td>
           <td class="num"><strong>{{ d['importe_c'] | pesos }}</strong></td>

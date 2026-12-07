@@ -260,13 +260,17 @@ def insertar_movimiento(
     usuario_id: int,
     nota: str = "",
     referencia_id: int | None = None,
+    presentacion_id: int | None = None,
+    cantidad_envases: int = 1,
 ) -> int:
     cur = get_db().execute(
         """
-        INSERT INTO movimientos (producto_id, tipo_mov, delta_g, referencia_id, nota, usuario_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO movimientos (
+            producto_id, tipo_mov, delta_g, presentacion_id, cantidad_envases, referencia_id, nota, usuario_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (producto_id, tipo_mov, delta_g, referencia_id, nota, usuario_id),
+        (producto_id, tipo_mov, delta_g, presentacion_id, cantidad_envases, referencia_id, nota, usuario_id),
     )
     return cur.lastrowid
 
@@ -277,15 +281,18 @@ def listar_entradas_recientes(limite: int = 25):
         SELECT
             m.id,
             m.delta_g,
+            m.cantidad_envases,
             m.nota,
             m.creado_en,
             t.nombre AS tipo,
             ta.nombre AS talla,
+            COALESCE(pr.nombre, '') AS presentacion,
             u.nombre AS usuario
         FROM movimientos m
         JOIN productos p ON p.id = m.producto_id
         JOIN tipos t ON t.id = p.tipo_id
         JOIN tallas ta ON ta.id = p.talla_id
+        LEFT JOIN presentaciones pr ON pr.id = m.presentacion_id
         JOIN usuarios u ON u.id = m.usuario_id
         WHERE m.tipo_mov = 'entrada'
         ORDER BY m.id DESC
@@ -480,15 +487,26 @@ def insertar_venta_detalle(
     neto_g: int,
     precio_kg_c: int,
     importe_c: int,
+    cantidad_envases: int = 1,
 ) -> int:
     cur = get_db().execute(
         """
         INSERT INTO venta_detalle (
-            venta_id, producto_id, presentacion_id, bruto_g, tara_g, neto_g, precio_kg_c, importe_c
+            venta_id, producto_id, presentacion_id, cantidad_envases, bruto_g, tara_g, neto_g, precio_kg_c, importe_c
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (venta_id, producto_id, presentacion_id, bruto_g, tara_g, neto_g, precio_kg_c, importe_c),
+        (
+            venta_id,
+            producto_id,
+            presentacion_id,
+            cantidad_envases,
+            bruto_g,
+            tara_g,
+            neto_g,
+            precio_kg_c,
+            importe_c,
+        ),
     )
     return cur.lastrowid
 
@@ -503,11 +521,21 @@ def listar_ventas(fecha: str = "", tipo_pago: str = ""):
             v.creado_en,
             COALESCE(c.nombre, 'Público general') AS cliente,
             u.nombre AS usuario,
-            COALESCE(SUM(vd.neto_g), 0) AS neto_total_g
+            COALESCE(SUM(vd.neto_g), 0) AS neto_total_g,
+            COALESCE(GROUP_CONCAT(
+                CASE
+                    WHEN pr.nombre = 'Sin envase' THEN 'Sin envase'
+                    ELSE vd.cantidad_envases || ' ' || lower(pr.nombre) ||
+                        CASE WHEN vd.cantidad_envases = 1 THEN ''
+                             WHEN lower(pr.nombre) = 'costal' THEN 'es'
+                             ELSE 's' END
+                END, ', '
+            ), '') AS resumen_envases
         FROM ventas v
         JOIN usuarios u ON u.id = v.usuario_id
         LEFT JOIN clientes c ON c.id = v.cliente_id
         LEFT JOIN venta_detalle vd ON vd.venta_id = v.id
+        LEFT JOIN presentaciones pr ON pr.id = vd.presentacion_id
         WHERE 1 = 1
     """
     params: list = []

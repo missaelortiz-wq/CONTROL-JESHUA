@@ -31,6 +31,7 @@
           <th>Fecha</th>
           <th>Cliente</th>
           <th>Pago</th>
+          <th>Envases</th>
           <th class="num">Kg netos</th>
           <th class="num">Total</th>
           <th>Atendió</th>
@@ -44,6 +45,7 @@
           <td>{{ v['creado_en'] }}</td>
           <td>{{ v['cliente'] }}</td>
           <td><span class="tag tag-{{ v['tipo_pago'] }}">{{ v['tipo_pago']|capitalize }}</span></td>
+          <td>{{ v['resumen_envases'] or '—' }}</td>
           <td class="num">{{ v['neto_total_g'] | kg }} kg</td>
           <td class="num"><strong>{{ v['total_c'] | pesos }}</strong></td>
           <td>{{ v['usuario'] }}</td>
@@ -54,7 +56,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="empty-cell">No hay ventas registradas para este filtro.</td>
+          <td colspan="9" class="empty-cell">No hay ventas registradas para este filtro.</td>
         </tr>
         {% endfor %}
       </tbody>

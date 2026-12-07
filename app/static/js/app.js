@@ -18,56 +18,300 @@ document.addEventListener("DOMContentLoaded", () => {
         minG === maxG
           ? `${(minG / 1000).toFixed(2)} kg`
           : `${(minG / 1000).toFixed(2)} a ${(maxG / 1000).toFixed(2)} kg`;
-      return `Peso fuera de lo normal para un(a) ${nombre} (normal: ${rango}). Puedes continuar si es correcto.`;
+      return `Peso fuera de lo normal para un ${nombre} (normal: ${rango}). Puedes continuar si es correcto.`;
     }
     return null;
   }
 
-  const selPres = document.getElementById("entrada-presentacion");
-  const inputTara = document.getElementById("entrada-tara");
-  const inputBruto = document.getElementById("entrada-bruto");
-  const netoBox = document.getElementById("entrada-neto-box");
-  const entradaAvisoBox = document.getElementById("entrada-aviso-box");
-
-  function actualizarNetoEntrada() {
-    if (!selPres || !inputTara || !inputBruto || !netoBox) return;
-    const opcion = selPres.options[selPres.selectedIndex];
-    const taraG = opcion ? Number(opcion.dataset.taraG || 0) : 0;
-    inputTara.value = (taraG / 1000).toFixed(3);
-
-    const brutoKg = Number(inputBruto.value);
-    if (!inputBruto.value || Number.isNaN(brutoKg) || brutoKg <= 0) {
-      netoBox.textContent = "0.000 kg";
-      netoBox.classList.remove("live-error");
-      if (entradaAvisoBox) entradaAvisoBox.classList.add("hidden");
-      return;
-    }
-
-    const brutoG = Math.round(brutoKg * 1000);
-    const netoG = brutoG - taraG;
-    if (netoG <= 0) {
-      netoBox.textContent = "La tara debe ser menor al peso bruto";
-      netoBox.classList.add("live-error");
-      if (entradaAvisoBox) entradaAvisoBox.classList.add("hidden");
-    } else {
-      netoBox.textContent = `${(netoG / 1000).toFixed(3)} kg`;
-      netoBox.classList.remove("live-error");
-      if (entradaAvisoBox) {
-        const aviso = evaluarPesoNormal(opcion, netoG);
-        if (aviso) {
-          entradaAvisoBox.textContent = aviso;
-          entradaAvisoBox.classList.remove("hidden");
-        } else {
-          entradaAvisoBox.classList.add("hidden");
-        }
-      }
-    }
+  function formatearEtiquetaEnvases(cantidad, nombre) {
+    if (!nombre || nombre === "Sin envase") return "Sin envase";
+    const base = nombre.toLowerCase();
+    if (cantidad === 1) return `1 ${base}`;
+    const plural = /[aeiou]$/.test(base) ? `${base}s` : `${base}es`;
+    return `${cantidad} ${plural}`;
   }
 
-  if (selPres && inputBruto) {
-    selPres.addEventListener("change", actualizarNetoEntrada);
-    inputBruto.addEventListener("input", actualizarNetoEntrada);
-    actualizarNetoEntrada();
+  function inicializarCapturaPeso(prefix, opciones = {}) {
+    const selPres = document.getElementById(`${prefix}-presentacion`);
+    const inputTara = document.getElementById(`${prefix}-tara`);
+    const envaseBox = document.getElementById(`${prefix}-envase-controles`);
+    const directWrap = document.getElementById(`${prefix}-directo-wrap`);
+    const inputCantidad = document.getElementById(`${prefix}-cantidad`);
+    const selModo = document.getElementById(`${prefix}-modo`);
+    const wrapIgual = document.getElementById(`${prefix}-wrap-igual`);
+    const wrapUno = document.getElementById(`${prefix}-wrap-uno`);
+    const inputPesoEnvase = document.getElementById(`${prefix}-peso-envase`);
+    const inputUno = document.getElementById(`${prefix}-uno-input`);
+    const btnUnoAgregar = document.getElementById(`${prefix}-uno-agregar`);
+    const listaUno = document.getElementById(`${prefix}-uno-lista`);
+    const hiddenPesosUno = document.getElementById(`${prefix}-pesos-uno`);
+    const inputBrutoDirecto = document.getElementById(`${prefix}-bruto`);
+    const checkIncluye = document.getElementById(`${prefix}-incluye-envase`);
+    const netoBox = document.getElementById(`${prefix}-neto-box`);
+    const avisoBox = document.getElementById(`${prefix}-aviso-box`);
+
+    if (!selPres || !netoBox) return null;
+
+    let pesosLista = [];
+
+    function obtenerOpcionPres() {
+      return selPres.options[selPres.selectedIndex];
+    }
+
+    function conEnvase() {
+      const op = obtenerOpcionPres();
+      return op ? op.dataset.conEnvase === "1" : false;
+    }
+
+    function obtenerTaraUnitG() {
+      if (inputTara && !inputTara.readOnly) {
+        const v = Number(inputTara.value || 0);
+        return Number.isNaN(v) || v < 0 ? 0 : Math.round(v * 1000);
+      }
+      const op = obtenerOpcionPres();
+      return op ? Number(op.dataset.taraG || 0) : 0;
+    }
+
+    function sincronizarPresentacion() {
+      const op = obtenerOpcionPres();
+      const taraG = op ? Number(op.dataset.taraG || 0) : 0;
+      if (inputTara) inputTara.value = (taraG / 1000).toFixed(3);
+
+      const usaEnvase = conEnvase();
+      if (envaseBox) envaseBox.classList.toggle("hidden", !usaEnvase);
+      if (directWrap) directWrap.classList.toggle("hidden", usaEnvase);
+
+      if (usaEnvase) {
+        const minG = Number(op.dataset.pesoMinG || 0);
+        const maxG = Number(op.dataset.pesoMaxG || 0);
+        if (inputPesoEnvase && (minG > 0 || maxG > 0)) {
+          const promedioKg = (minG + maxG) / 2000;
+          inputPesoEnvase.value = promedioKg % 1 === 0 ? promedioKg.toFixed(0) : promedioKg.toFixed(1);
+        }
+        sincronizarModo();
+      } else {
+        if (selModo) selModo.value = "igual";
+        if (inputCantidad) inputCantidad.value = "1";
+      }
+      actualizar();
+    }
+
+    function sincronizarModo() {
+      const modo = selModo ? selModo.value : "igual";
+      if (wrapIgual) wrapIgual.classList.toggle("hidden", modo !== "igual");
+      if (wrapUno) wrapUno.classList.toggle("hidden", modo !== "uno_por_uno");
+      if (inputCantidad) inputCantidad.readOnly = modo === "uno_por_uno";
+      actualizar();
+    }
+
+    function parsearTextoPesos(texto) {
+      return String(texto || "")
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+        .map((s) => Number(s))
+        .filter((n) => !Number.isNaN(n) && n > 0);
+    }
+
+    function renderListaUno() {
+      if (!listaUno || !hiddenPesosUno) return;
+      listaUno.innerHTML = "";
+      pesosLista.forEach((kg, idx) => {
+        const li = document.createElement("li");
+        li.className = "peso-chip";
+        li.innerHTML = `<span>${kg} kg</span><button type="button" data-idx="${idx}" aria-label="Quitar">&times;</button>`;
+        listaUno.appendChild(li);
+      });
+      hiddenPesosUno.value = pesosLista.join(",");
+      if (selModo && selModo.value === "uno_por_uno" && inputCantidad) {
+        inputCantidad.value = String(pesosLista.length || 0);
+      }
+    }
+
+    function agregarPesosDesdeInput() {
+      if (!inputUno) return;
+      const nuevos = parsearTextoPesos(inputUno.value);
+      if (nuevos.length === 0) return;
+      pesosLista = pesosLista.concat(nuevos);
+      inputUno.value = "";
+      renderListaUno();
+      actualizar();
+    }
+
+    function calcularEstado() {
+      const op = obtenerOpcionPres();
+      const usaEnvase = conEnvase();
+      const taraUnitG = obtenerTaraUnitG();
+      const incluye = checkIncluye ? checkIncluye.checked : false;
+      const modo = usaEnvase ? (selModo ? selModo.value : "igual") : "directo";
+
+      let cantidad = 1;
+      let brutoTotalG = 0;
+      let taraTotalG = 0;
+      let netoTotalG = 0;
+      let error = null;
+      let aviso = null;
+      let pesosUnoArr = [];
+
+      if (modo === "igual") {
+        cantidad = Number(inputCantidad ? inputCantidad.value : 1);
+        const unitKg = Number(inputPesoEnvase ? inputPesoEnvase.value : 0);
+        if (!Number.isInteger(cantidad) || cantidad <= 0) {
+          error = "La cantidad de envases debe ser mayor a cero";
+        } else if (!inputPesoEnvase.value || Number.isNaN(unitKg) || unitKg <= 0) {
+          return { vacio: true, cantidad, modo, brutoTotalG: 0, taraTotalG: 0, netoTotalG: 0 };
+        } else {
+          const unitG = Math.round(unitKg * 1000);
+          brutoTotalG = cantidad * unitG;
+          taraTotalG = incluye ? cantidad * taraUnitG : 0;
+          if (taraTotalG >= brutoTotalG) {
+            error = "La tara supera el peso capturado";
+          } else {
+            netoTotalG = brutoTotalG - taraTotalG;
+            const netoUnitG = unitG - (incluye ? taraUnitG : 0);
+            aviso = evaluarPesoNormal(op, netoUnitG);
+          }
+        }
+      } else if (modo === "uno_por_uno") {
+        const pendientes = inputUno ? parsearTextoPesos(inputUno.value) : [];
+        pesosUnoArr = pesosLista.concat(pendientes);
+        cantidad = pesosUnoArr.length;
+        if (cantidad === 0) {
+          return { vacio: true, cantidad: 0, modo, brutoTotalG: 0, taraTotalG: 0, netoTotalG: 0 };
+        }
+        for (const pKg of pesosUnoArr) {
+          const pG = Math.round(pKg * 1000);
+          if (incluye && taraUnitG >= pG) {
+            error = "La tara supera el peso de un envase";
+            break;
+          }
+          brutoTotalG += pG;
+          const netG = pG - (incluye ? taraUnitG : 0);
+          if (!aviso) aviso = evaluarPesoNormal(op, netG);
+        }
+        if (!error) {
+          taraTotalG = incluye ? cantidad * taraUnitG : 0;
+          netoTotalG = brutoTotalG - taraTotalG;
+        }
+      } else {
+        const brutoKg = Number(inputBrutoDirecto ? inputBrutoDirecto.value : 0);
+        if (!inputBrutoDirecto.value || Number.isNaN(brutoKg) || brutoKg <= 0) {
+          return { vacio: true, cantidad: 1, modo: "directo", brutoTotalG: 0, taraTotalG: 0, netoTotalG: 0 };
+        }
+        brutoTotalG = Math.round(brutoKg * 1000);
+        taraTotalG = incluye ? taraUnitG : 0;
+        if (taraTotalG >= brutoTotalG) {
+          error = "La tara debe ser menor al peso bruto";
+        } else {
+          netoTotalG = brutoTotalG - taraTotalG;
+        }
+      }
+
+      return {
+        vacio: false,
+        error,
+        aviso,
+        cantidad,
+        modo,
+        usaEnvase,
+        incluye,
+        presId: Number(selPres.value),
+        presNombre: op ? op.dataset.nombre : "",
+        taraUnitG,
+        brutoTotalG,
+        taraTotalG,
+        netoTotalG,
+        pesoEnvaseKg: inputPesoEnvase ? inputPesoEnvase.value : "",
+        pesosUno: pesosUnoArr,
+      };
+    }
+
+    function actualizar() {
+      const est = calcularEstado();
+      if (est.vacio) {
+        netoBox.textContent = `${est.cantidad} envase(s) · 0.000 kg`;
+        netoBox.classList.remove("live-error");
+        if (avisoBox) avisoBox.classList.add("hidden");
+        if (opciones.onUpdate) opciones.onUpdate(est);
+        return;
+      }
+      if (est.error) {
+        netoBox.textContent = est.error;
+        netoBox.classList.add("live-error");
+        if (avisoBox) avisoBox.classList.add("hidden");
+        if (opciones.onUpdate) opciones.onUpdate(est);
+        return;
+      }
+      const etq = est.usaEnvase
+        ? formatearEtiquetaEnvases(est.cantidad, est.presNombre)
+        : "Sin envase";
+      netoBox.textContent = `${etq} · ${(est.netoTotalG / 1000).toFixed(3)} kg`;
+      netoBox.classList.remove("live-error");
+      if (avisoBox) {
+        if (est.aviso) {
+          avisoBox.textContent = est.aviso;
+          avisoBox.classList.remove("hidden");
+        } else {
+          avisoBox.classList.add("hidden");
+        }
+      }
+      if (opciones.onUpdate) opciones.onUpdate(est);
+    }
+
+    selPres.addEventListener("change", sincronizarPresentacion);
+    if (selModo) selModo.addEventListener("change", sincronizarModo);
+    if (inputCantidad) inputCantidad.addEventListener("input", actualizar);
+    if (inputPesoEnvase) inputPesoEnvase.addEventListener("input", actualizar);
+    if (inputBrutoDirecto) inputBrutoDirecto.addEventListener("input", actualizar);
+    if (inputTara && !inputTara.readOnly) inputTara.addEventListener("input", actualizar);
+    if (checkIncluye) checkIncluye.addEventListener("change", actualizar);
+    if (inputUno) {
+      inputUno.addEventListener("input", actualizar);
+      inputUno.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          agregarPesosDesdeInput();
+        }
+      });
+    }
+    if (btnUnoAgregar) btnUnoAgregar.addEventListener("click", agregarPesosDesdeInput);
+    if (listaUno) {
+      listaUno.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-idx]");
+        if (!btn) return;
+        pesosLista.splice(Number(btn.dataset.idx), 1);
+        renderListaUno();
+        actualizar();
+      });
+    }
+
+    sincronizarPresentacion();
+
+    return {
+      obtenerEstado: calcularEstado,
+      prepararEnvio: () => {
+        if (selModo && selModo.value === "uno_por_uno" && inputUno && inputUno.value.trim()) {
+          agregarPesosDesdeInput();
+        }
+        if (hiddenPesosUno) hiddenPesosUno.value = pesosLista.join(",");
+      },
+      limpiar: () => {
+        pesosLista = [];
+        renderListaUno();
+        if (inputUno) inputUno.value = "";
+        if (inputBrutoDirecto) inputBrutoDirecto.value = "";
+        actualizar();
+      },
+      actualizar,
+    };
+  }
+
+  const formEntrada = document.getElementById("form-entrada");
+  const ctrlEntrada = inicializarCapturaPeso("entrada");
+  if (formEntrada && ctrlEntrada) {
+    formEntrada.addEventListener("submit", () => {
+      ctrlEntrada.prepararEnvio();
+    });
   }
 
   const selCrudo = document.getElementById("despique-crudo");
@@ -168,12 +412,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const posProd = document.getElementById("pos-producto");
-  const posPres = document.getElementById("pos-presentacion");
-  const posTara = document.getElementById("pos-tara");
-  const posBruto = document.getElementById("pos-bruto");
-  const posNetoBox = document.getElementById("pos-neto-box");
   const posImporteBox = document.getElementById("pos-importe-box");
-  const posAvisoBox = document.getElementById("pos-aviso-box");
   const btnAgregar = document.getElementById("btn-agregar-carrito");
   const carritoBody = document.getElementById("pos-carrito-body");
   const posTotal = document.getElementById("pos-total");
@@ -181,80 +420,56 @@ document.addEventListener("DOMContentLoaded", () => {
   const itemsJsonInput = document.getElementById("pos-items-json");
   const formCobrar = document.getElementById("form-cobrar");
 
-  if (posProd && posPres && posTara && posBruto && carritoBody) {
-    const carrito = [];
+  function formatoPesos(centavos) {
+    return `$${(centavos / 100).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
 
-    function formatoPesos(centavos) {
-      return `$${(centavos / 100).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
-    }
-
-    function sincronizarTaraPos() {
-      const opt = posPres.options[posPres.selectedIndex];
-      const taraG = opt ? Number(opt.dataset.taraG || 0) : 0;
-      posTara.value = (taraG / 1000).toFixed(3);
-      actualizarLineaPos();
-    }
-
-    function obtenerLineaActual() {
-      const optProd = posProd.options[posProd.selectedIndex];
-      const optPres = posPres.options[posPres.selectedIndex];
-      if (!optProd || !optPres) return null;
-
-      const precioC = Number(optProd.dataset.precioC || 0);
-      const brutoKg = Number(posBruto.value);
-      const taraKg = Number(posTara.value || 0);
-      if (!posBruto.value || Number.isNaN(brutoKg) || brutoKg <= 0 || Number.isNaN(taraKg) || taraKg < 0) {
-        return { error: null, brutoG: 0, taraG: 0, netoG: 0, importeC: 0, aviso: null };
-      }
-
-      const brutoG = Math.round(brutoKg * 1000);
-      const taraG = Math.round(taraKg * 1000);
-      if (taraG >= brutoG) {
-        return { error: "La tara debe ser menor al bruto", brutoG, taraG, netoG: 0, importeC: 0, aviso: null };
-      }
-      const netoG = brutoG - taraG;
-      const importeC = Math.round((netoG / 1000) * precioC);
-      const aviso = evaluarPesoNormal(optPres, netoG);
-      return {
-        error: null,
-        producto_id: Number(optProd.value),
-        producto_nombre: optProd.dataset.nombre,
-        presentacion_id: Number(optPres.value),
-        bruto_kg: (brutoG / 1000).toFixed(3),
-        tara_kg: (taraG / 1000).toFixed(3),
-        brutoG,
-        taraG,
-        netoG,
-        precioC,
-        importeC,
-        aviso,
-      };
-    }
-
-    function actualizarLineaPos() {
-      const calc = obtenerLineaActual();
-      if (!calc) return;
-      if (calc.error) {
-        posNetoBox.textContent = calc.error;
-        posNetoBox.classList.add("live-error");
+  const ctrlPos = inicializarCapturaPeso("pos", {
+    onUpdate: (est) => {
+      if (!posProd || !posImporteBox) return;
+      if (est.vacio || est.error) {
         posImporteBox.textContent = "$0.00";
-        if (posAvisoBox) posAvisoBox.classList.add("hidden");
         return;
       }
-      posNetoBox.classList.remove("live-error");
-      posNetoBox.textContent = `${(calc.netoG / 1000).toFixed(3)} kg`;
-      posImporteBox.textContent = formatoPesos(calc.importeC);
-      if (posAvisoBox) {
-        if (calc.aviso) {
-          posAvisoBox.textContent = calc.aviso;
-          posAvisoBox.classList.remove("hidden");
-        } else {
-          posAvisoBox.classList.add("hidden");
-        }
-      }
+      const optProd = posProd.options[posProd.selectedIndex];
+      const precioC = optProd ? Number(optProd.dataset.precioC || 0) : 0;
+      const importeC = Math.round((est.netoTotalG / 1000) * precioC);
+      posImporteBox.textContent = formatoPesos(importeC);
+    },
+  });
+
+  if (posProd && ctrlPos && carritoBody) {
+    const carrito = [];
+
+    function construirLineaPos() {
+      ctrlPos.prepararEnvio();
+      const est = ctrlPos.obtenerEstado();
+      const optProd = posProd.options[posProd.selectedIndex];
+      if (!optProd || !est || est.vacio || est.error || est.netoTotalG <= 0) return null;
+      const precioC = Number(optProd.dataset.precioC || 0);
+      const importeC = Math.round((est.netoTotalG / 1000) * precioC);
+      return {
+        producto_id: Number(optProd.value),
+        producto_nombre: optProd.dataset.nombre,
+        presentacion_id: est.presId,
+        presentacion_etiqueta: est.usaEnvase
+          ? formatearEtiquetaEnvases(est.cantidad, est.presNombre)
+          : "Sin envase",
+        modo_peso: est.modo,
+        cantidad_envases: est.cantidad,
+        peso_envase_kg: est.pesoEnvaseKg,
+        pesos_uno: est.pesosUno,
+        bruto_kg: (est.brutoTotalG / 1000).toFixed(3),
+        tara_kg: (est.taraUnitG / 1000).toFixed(3),
+        incluye_envase: est.incluye,
+        taraTotalG: est.taraTotalG,
+        netoG: est.netoTotalG,
+        precioC,
+        importeC,
+      };
     }
 
     function renderCarrito() {
@@ -273,8 +488,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><strong>${item.producto_nombre}</strong></td>
-          <td class="num">${(item.brutoG / 1000).toFixed(2)}</td>
-          <td class="num">${(item.taraG / 1000).toFixed(2)}</td>
+          <td>${item.presentacion_etiqueta}</td>
+          <td class="num">${(item.taraTotalG / 1000).toFixed(2)}</td>
           <td class="num"><strong>${(item.netoG / 1000).toFixed(2)}</strong></td>
           <td class="num">${formatoPesos(item.precioC)}</td>
           <td class="num"><strong>${formatoPesos(item.importeC)}</strong></td>
@@ -289,21 +504,22 @@ document.addEventListener("DOMContentLoaded", () => {
         carrito.map((c) => ({
           producto_id: c.producto_id,
           presentacion_id: c.presentacion_id,
+          modo_peso: c.modo_peso,
+          cantidad_envases: c.cantidad_envases,
+          peso_envase_kg: c.peso_envase_kg,
+          pesos_uno: c.pesos_uno,
           bruto_kg: c.bruto_kg,
           tara_kg: c.tara_kg,
+          incluye_envase: c.incluye_envase,
         }))
       );
     }
 
     btnAgregar.addEventListener("click", () => {
-      const calc = obtenerLineaActual();
-      if (!calc || calc.error || calc.netoG <= 0) {
-        actualizarLineaPos();
-        return;
-      }
-      carrito.push(calc);
-      posBruto.value = "";
-      actualizarLineaPos();
+      const linea = construirLineaPos();
+      if (!linea) return;
+      carrito.push(linea);
+      ctrlPos.limpiar();
       renderCarrito();
     });
 
@@ -316,9 +532,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     formCobrar.addEventListener("submit", (e) => {
       if (carrito.length === 0) {
-        const calc = obtenerLineaActual();
-        if (calc && !calc.error && calc.netoG > 0) {
-          carrito.push(calc);
+        const linea = construirLineaPos();
+        if (linea) {
+          carrito.push(linea);
           renderCarrito();
         } else {
           e.preventDefault();
@@ -327,10 +543,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    posProd.addEventListener("change", actualizarLineaPos);
-    posPres.addEventListener("change", sincronizarTaraPos);
-    posTara.addEventListener("input", actualizarLineaPos);
-    posBruto.addEventListener("input", actualizarLineaPos);
-    sincronizarTaraPos();
+    posProd.addEventListener("change", () => ctrlPos.actualizar());
   }
 });

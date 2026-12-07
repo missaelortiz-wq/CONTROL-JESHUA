@@ -48,7 +48,7 @@
         {% for d in detalles %}
         <tr>
           <td><strong>{{ d['tipo'] }} {{ d['talla'] }}</strong> ({{ d['estado']|capitalize }})</td>
-          <td>{{ d['presentacion'] }}</td>
+          <td>{{ d['cantidad_envases'] | envases(d['presentacion']) }} · {{ d['neto_g'] | kg }} kg</td>
           <td class="num">{{ d['bruto_g'] | kg }}</td>
           <td class="num">{{ d['tara_g'] | kg }}</td>
           <td class="num"><strong>{{ d['neto_g'] | kg }}</strong></td>
