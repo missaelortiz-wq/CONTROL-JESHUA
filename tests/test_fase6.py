@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from app import create_app
 from app.db import get_db
 from tests.conftest import extraer_csrf, iniciar_sesion
 
@@ -170,3 +172,118 @@ def test_folios_consecutivos_y_factura_interna(app, client):
     assert "Mariscos Sinaloa SA" in fac_html
     assert "MSI200101AB1" in fac_html
     assert "Comprobante interno, sin validez fiscal" in fac_html
+
+
+def test_migracion_automatica_bd_existente(tmp_path):
+    db_path = tmp_path / "antigua.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE usuarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            nombre TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            rol TEXT NOT NULL CHECK (rol IN ('administrador', 'operador')),
+            activo INTEGER NOT NULL DEFAULT 1,
+            creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE TABLE tipos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            activo INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE tallas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            orden INTEGER NOT NULL DEFAULT 0,
+            activo INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE presentaciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            tara_g INTEGER NOT NULL CHECK (tara_g >= 0),
+            activo INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE productos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tipo_id INTEGER NOT NULL REFERENCES tipos(id),
+            talla_id INTEGER NOT NULL REFERENCES tallas(id),
+            estado TEXT NOT NULL CHECK (estado IN ('crudo', 'limpio')),
+            precio_kg_c INTEGER NOT NULL CHECK (precio_kg_c >= 0),
+            activo INTEGER NOT NULL DEFAULT 1,
+            UNIQUE (tipo_id, talla_id, estado)
+        );
+        CREATE TABLE despiques (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            producto_crudo_id INTEGER NOT NULL REFERENCES productos(id),
+            producto_limpio_id INTEGER NOT NULL REFERENCES productos(id),
+            entrada_g INTEGER NOT NULL CHECK (entrada_g > 0),
+            salida_g INTEGER NOT NULL CHECK (salida_g > 0),
+            merma_g INTEGER NOT NULL CHECK (merma_g >= 0),
+            nota TEXT NOT NULL DEFAULT '',
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+            creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE TABLE clientes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            telefono TEXT NOT NULL DEFAULT '',
+            notas TEXT NOT NULL DEFAULT '',
+            activo INTEGER NOT NULL DEFAULT 1,
+            creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE TABLE ventas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tipo_pago TEXT NOT NULL CHECK (tipo_pago IN ('contado', 'fiado')),
+            cliente_id INTEGER REFERENCES clientes(id),
+            total_c INTEGER NOT NULL CHECK (total_c >= 0),
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+            creado_en TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        INSERT INTO usuarios (username, nombre, password_hash, rol) VALUES ('admin', 'Admin Viejo', 'hash', 'administrador');
+        INSERT INTO tipos (nombre) VALUES ('Blanco histórico');
+        INSERT INTO tallas (nombre, orden) VALUES ('Chico', 1);
+        INSERT INTO presentaciones (nombre, tara_g) VALUES ('Caja', 1200), ('Costal', 500);
+        INSERT INTO productos (tipo_id, talla_id, estado, precio_kg_c) VALUES (1, 1, 'crudo', 10000), (1, 1, 'limpio', 18000);
+        INSERT INTO clientes (nombre, telefono) VALUES ('Cliente Antiguo', '6670000000');
+        INSERT INTO ventas (tipo_pago, cliente_id, total_c, usuario_id) VALUES ('contado', 1, 25000, 1);
+        INSERT INTO despiques (producto_crudo_id, producto_limpio_id, entrada_g, salida_g, merma_g, usuario_id) VALUES (1, 2, 10000, 6500, 3500, 1);
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DATABASE": str(db_path)})
+    with app.app_context():
+        db = get_db()
+        # Datos existentes preservados
+        assert db.execute("SELECT nombre FROM tipos WHERE id = 1").fetchone()["nombre"] == "Blanco histórico"
+        assert db.execute("SELECT folio, total_c FROM ventas WHERE id = 1").fetchone()["folio"] == "V-00001"
+
+        # Columnas nuevas en presentaciones con valores por defecto migrados
+        caja = db.execute("SELECT peso_min_g, peso_max_g FROM presentaciones WHERE nombre = 'Caja'").fetchone()
+        costal = db.execute("SELECT peso_min_g, peso_max_g FROM presentaciones WHERE nombre = 'Costal'").fetchone()
+        assert (caja["peso_min_g"], caja["peso_max_g"]) == (20000, 20000)
+        assert (costal["peso_min_g"], costal["peso_max_g"]) == (45000, 50000)
+
+        # Estado cocido permitido ahora en productos
+        db.execute("INSERT INTO productos (tipo_id, talla_id, estado, precio_kg_c) VALUES (1, 1, 'cocido', 15000)")
+        cocido_id = db.execute("SELECT id FROM productos WHERE estado = 'cocido'").fetchone()["id"]
+
+        # Despique antiguo preservado y nuevo despique solo cocido (producto_limpio_id NULL) permitido
+        desp_antiguo = db.execute("SELECT limpio_g, cocido_g FROM despiques WHERE id = 1").fetchone()
+        assert (desp_antiguo["limpio_g"], desp_antiguo["cocido_g"]) == (6500, 0)
+        db.execute(
+            """
+            INSERT INTO despiques (producto_crudo_id, producto_limpio_id, producto_cocido_id, entrada_g, limpio_g, cocido_g, salida_g, merma_g, usuario_id)
+            VALUES (1, NULL, ?, 5000, 0, 3500, 3500, 1500, 1)
+            """,
+            (cocido_id,),
+        )
+
+        # Columnas nuevas en clientes y ventas
+        cols_cli = {r["name"] for r in db.execute("PRAGMA table_info(clientes)").fetchall()}
+        cols_ven = {r["name"] for r in db.execute("PRAGMA table_info(ventas)").fetchall()}
+        assert "rfc" in cols_cli
+        assert {"folio", "factura_nombre", "factura_rfc"}.issubset(cols_ven)
