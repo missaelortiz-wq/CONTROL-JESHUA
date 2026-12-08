@@ -62,7 +62,7 @@ El archivo queda en `dist\Control Jeshua.exe`.
 | `operador1` | `operador123` | Operador: entradas, despique, ventas, fiado y corte |
 | `operador2` | `operador123` | Operador |
 
-Son datos de prueba; deben cambiarse antes de usarse en el negocio.
+Son datos de prueba (no hay credenciales ni datos personales reales en el repositorio); deben cambiarse antes de usarse en el negocio. La clave de sesión de desarrollo puede sustituirse con la variable de entorno `SECRET_KEY`.
 
 ## Pruebas
 
@@ -97,6 +97,18 @@ Capas: **rutas → servicios → repositorios → SQLite**. Así cada integrante
 ## Tecnologías
 
 Python 3 · Flask · SQLite (`sqlite3`) · Jinja2 · HTML, CSS y JavaScript propios · pytest · PyInstaller · Git y GitHub.
+
+## Uso de inteligencia artificial
+
+Declaramos las herramientas de IA que usamos y para qué:
+
+| Herramienta | Uso |
+| --- | --- |
+| **Claude** (Anthropic) | Análisis de la necesidad y de los comentarios del profesor, redacción de la propuesta, del README y del documento final, redacción de los prompts, reglas de negocio de referencia y rediseño visual (CSS, plantillas e ilustración SVG del login). |
+| **Antigravity** (Google, modelo Gemini) | Generación de la mayor parte del código (rutas, servicios, repositorios, plantillas y pruebas) a partir de prompts por fases. |
+| **Claude Code** con un modelo local (gpt-oss:20b) | Primer intento de la base del proyecto; fue descartado por lentitud. |
+
+La IA no sustituyó la revisión del equipo: cada fase se probó con `pytest` y ejecutando la aplicación, las reglas del negocio las definimos nosotros (tara, merma, fiado, pesos de cajas y costales) y cada integrante debe poder explicar la parte que le tocó.
 
 ## Equipo
 
